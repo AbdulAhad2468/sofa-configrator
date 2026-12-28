@@ -6,7 +6,7 @@ import { Box, Camera, Check, Download, Link2, RotateCcw, ScanLine } from 'lucide
 import { useEffect, useRef, useState } from 'react';
 import {
   colorLabel, colorValue, configQuery, defaultConfig, dimensionKeys, fabrics, finishes,
-  getModel, optionsFor, legFinishes, legStyles, modelDefaults, parseConfig, seatLayouts,
+  getModel, marlowLayouts, optionsFor, legFinishes, legStyles, modelDefaults, parseConfig, seatLayouts,
 } from '../lib/catalog.mjs';
 import Brand from './brand';
 import ThemeToggle from './theme-toggle';
@@ -75,11 +75,21 @@ export default function Configurator() {
   const shareDialog = useRef(null);
   const model = getModel(config.model);
   const options = optionsFor(model);
+  const steps = model.office ? ['Upholstery', 'Review'] : ['Layout', 'Upholstery', 'Base', 'Review'];
+  const [stepIndex, setStepIndex] = useState(0);
+  const step = steps[stepIndex] ?? steps[0];
+  const seats = config.modules ?? model.seats;
+  const fabric = finishes.find(item => item.id === config.finish).name;
+  const base = legFinishes.find(item => item.id === config.legFinish).name;
+  const footprint = config.depth + (config.ottoman && model.profile !== 'sectional' ? 70 : 0);
   const isReady = ready === model.id;
   const dimensions = dimensionKeys.map((key) => config[key]).join(' × ');
 
   useEffect(() => {
-    const restore = () => setConfig(parseConfig(new URLSearchParams(window.location.search)));
+    const restore = () => {
+      setStepIndex(0);
+      setConfig(parseConfig(new URLSearchParams(window.location.search)));
+    };
     restore();
     window.addEventListener('popstate', restore);
     return () => window.removeEventListener('popstate', restore);
@@ -146,8 +156,9 @@ export default function Configurator() {
       'Grid & Logic seating configuration',
       model.name,
       model.collection,
-      `Seats: ${model.seats}`,
+      `Seats: ${seats}`,
       `Width × height × depth: ${dimensions} cm`,
+      config.ottoman && 'Overall depth with ottoman: ' + footprint + ' cm',
       `Upholstery: ${colorLabel(config.color)}`,
       `Fabric: ${nameOf(finishes, config.finish)}`,
       !model.office && `Seat cushions: ${nameOf(seatLayouts, config.layout)}`,
@@ -180,7 +191,7 @@ export default function Configurator() {
             <Preview config={config} angle={angle} spinning={spinning}
               revision={revision} engine={engine} onReady={setReady} />
             <div className="stage-header">
-              <span className="preview-label"><Box size={15} strokeWidth={1.6} /> 3D preview</span>
+              <span className="preview-label"><Box size={15} strokeWidth={1.6} />{config.width} × {footprint} cm · W × D</span>
               <button className="icon-button" onClick={saveImage} disabled={!isReady} aria-label="Download PNG" title="Download PNG"><Camera size={18} /></button>
             </div>
             <div className="stage-footer">
@@ -197,7 +208,7 @@ export default function Configurator() {
           </div>
           <div className="studio-caption">
             <span>{model.collection}</span>
-            <span>{model.seats} {model.seats === 1 ? 'seat' : 'seats'}</span>
+            <span>{seats} {seats === 1 ? 'seat' : 'seats'}</span>
           </div>
         </section>
 
@@ -205,6 +216,7 @@ export default function Configurator() {
           <div className="panel-heading">
             <h1>{model.name}</h1>
             <button className="text-button" onClick={() => {
+              setStepIndex(0);
               setSelection(modelDefaults(model));
               setView('perspective');
               setNotice('Configuration reset.');
@@ -212,22 +224,44 @@ export default function Configurator() {
           </div>
           <p className="standard">Standard size · {dimensions} cm (W × H × D)</p>
           {model.office && <p className="standard">Black swivel frame · Five-star caster base</p>}
-          {!model.office && <section className="section accessories">
-            {options.ottoman && <Accessory label="Ottoman" index={4} enabled={config.ottoman}
-              toggle={() => select('ottoman', !config.ottoman)} />}
-            {options.pillows && <Accessory label="Pillows" index={5} enabled={config.pillows}
-              toggle={() => select('pillows', !config.pillows)} />}
-          </section>}
-          <section className="section">
-            <Swatches label={finishes.find(({ id }) => id === config.finish).name} value={config.color}
-              finish={config.finish} onChange={(id) => select('color', id)} />
+          <nav className="studio-steps" aria-label="Configuration steps">
+            {steps.map((label, i) => <button key={label} aria-current={step === label ? 'step' : undefined}
+              onClick={() => setStepIndex(i)}><span>0{i + 1}</span>{label}</button>)}
+          </nav>
+          {step === 'Layout' && <>
+            {model.id === 'marlow' && <fieldset className="module-picker">
+              <legend>Seat modules <span>{config.width} cm wide</span></legend>
+              {marlowLayouts.map(item => <button key={item.seats} aria-pressed={item.seats === seats}
+                onClick={() => {
+                  const params = new URLSearchParams(configQuery(config));
+                  params.set('modules', String(item.seats));
+                  setSelection(parseConfig(params));
+                }}>
+                <span className="module-plan" aria-hidden="true">{Array.from({ length: item.seats }, (_, i) => <i key={i} />)}</span>
+                {item.seats} seats <small>{item.width} cm</small>
+              </button>)}
+            </fieldset>}
             {model.profile === 'sectional' && <fieldset className="chaise">
               <legend>Chaise side</legend>
               <div className="choice-options">{chaiseOptions.map(({ id, name }) =>
                 <button key={id} aria-pressed={config.chaise === id} onClick={() => select('chaise', id)}>{name}</button>)}</div>
             </fieldset>}
-          </section>
-          {!model.office && <section className="section">
+            <h2 className="studio-subtitle">Matching accessories</h2>
+            <section className="section accessories">
+            {options.ottoman && <Accessory label="Ottoman" index={4} enabled={config.ottoman}
+              toggle={() => select('ottoman', !config.ottoman)} />}
+            {options.pillows && <Accessory label="Pillows" index={5} enabled={config.pillows}
+              toggle={() => select('pillows', !config.pillows)} />}
+          </section></>}
+          {step === 'Upholstery' && <section className="section">
+            <Swatches label={finishes.find(({ id }) => id === config.finish).name} value={config.color}
+              finish={config.finish} onChange={(id) => select('color', id)} />
+
+            <div className="fabric-detail" style={{backgroundColor: colorValue(config.color),
+              backgroundImage: 'url(/materials/' + config.finish + '-color.jpg)'}} />
+            <p className="standard">{fabric} · {colorLabel(config.color)}</p>
+          </section>}
+          {step === 'Base' && <section className="section">
             {options.legs.length > 1 && <fieldset>
               <legend>Leg style</legend>
               <div className="physical-options">{options.legs.map(({ id, name }) =>
@@ -237,15 +271,28 @@ export default function Configurator() {
             </fieldset>}
             <fieldset className="leg-colours">
               <legend>{model.profile === 'timber' ? 'Timber finish' : 'Leg finish'}</legend>
-              <div className="physical-options">{options.finishes(config.legs).map(({ id, name, color }) =>
+              <div className="physical-options">{options.finishes(config.legs).map(({ id, name, color, metalness }) =>
                 <button key={id} aria-pressed={config.legFinish === id} onClick={() => select('legFinish', id)}>
-                  <span style={{ backgroundColor: color }} />{name}
+                  <span className="finish-sample" style={{ backgroundColor: color,
+                    backgroundImage: metalness === 0 ? 'url(/materials/timber.jpg)' : 'linear-gradient(125deg,#0004, #fff5 39%, transparent 75%)' }} />{name}
                 </button>)}</div>
             </fieldset>
           </section>}
+          {step === 'Review' && <dl className="studio-review">
+            <dt>Seating</dt><dd>{seats} {seats === 1 ? 'seat' : 'seats'}</dd>
+            <dt>Upholstery</dt><dd>{fabric} · {colorLabel(config.color)}</dd>
+            <dt>Base</dt><dd>{model.office ? 'Caster' : legStyles.find(item => item.id === config.legs).name} · {base}</dd>
+            {model.profile === 'sectional' && <><dt>Chaise</dt><dd>{config.chaise}</dd></>}
+            {!model.office && <><dt>Accessories</dt><dd>{[config.ottoman && 'Ottoman', config.pillows && 'Pillows'].filter(Boolean).join(' + ') || 'None'}</dd></>}
+            <dt>Floor space</dt><dd>{config.width} × {footprint} cm</dd>
+          </dl>}
+          <div className="step-controls">
+            {stepIndex > 0 && <button className="button secondary" onClick={() => setStepIndex(stepIndex - 1)}>Back</button>}
+            {step !== 'Review' && <button className="button primary" onClick={() => setStepIndex(stepIndex + 1)}>Next · {steps[stepIndex + 1]} →</button>}
+          </div>
           <div className="actions">
-            <Link className="button primary" href={`/ar?${configQuery(config)}`}><ScanLine size={18} /> View at home</Link>
-            <button className="button secondary" onClick={saveSpec}><Download size={17} /> Download configuration</button>
+            <Link className={step === 'Review' ? 'button primary' : 'button secondary'} href={`/ar?${configQuery(config)}`}><ScanLine size={18} /> View at home</Link>
+            {step === 'Review' && <button className="button secondary" onClick={saveSpec}><Download size={17} /> Download configuration</button>}
           </div>
           <p className="notice" role="status">{notice}</p>
         </aside>

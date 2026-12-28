@@ -96,6 +96,10 @@ export function createStudio(container, onContextLost) {
   scene.add(...contact);
   const textureLoader = new THREE.TextureLoader();
   const materialCache = new Map();
+  const timber = textureLoader.load('/materials/timber.jpg', scheduleDraw);
+  timber.wrapS = timber.wrapT = THREE.RepeatWrapping;
+  timber.colorSpace = THREE.SRGBColorSpace;
+  timber.flipY = false;
 
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
@@ -205,7 +209,7 @@ export function createStudio(container, onContextLost) {
 
   function apply(next) {
     if (contextLost) return false;
-    const furniture = makeFurniture(next, materialMaps(next.finish));
+    const furniture = makeFurniture(next, materialMaps(next.finish), timber);
     furniture.traverse((child) => {
       if (!child.isMesh) return;
       child.castShadow = true;
@@ -247,6 +251,7 @@ export function createStudio(container, onContextLost) {
       disposeObject(ground);
       contact.forEach(disposeObject);
       for (const maps of materialCache.values()) Object.values(maps).forEach((texture) => texture.dispose());
+      timber.dispose();
       environment.dispose();
       key.shadow.dispose();
       renderer.dispose();

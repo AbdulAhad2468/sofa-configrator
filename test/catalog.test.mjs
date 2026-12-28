@@ -57,7 +57,8 @@ test('custom accessory and chaise geometry is included in the downloadable GLB',
   assert.equal(bytes.readUInt32LE(8), bytes.length);
   const jsonEnd = 20 + bytes.readUInt32LE(12);
   const glb = JSON.parse(bytes.toString('utf8', 20, jsonEnd));
-  assert.equal(glb.images.length, 3);
+  assert.equal(glb.images.length, 4);
+  assert.equal(glb.materials.find(m => m.name === 'Legs and frame').pbrMetallicRoughness.baseColorTexture.index, 3);
   for (const image of glb.images) {
     const { byteOffset } = glb.bufferViews[image.bufferView];
     assert.equal(bytes.readUInt16BE(jsonEnd + 8 + byteOffset), 0xffd8);
@@ -77,4 +78,26 @@ test('incompatible chair and sofa options cannot override construction', () => {
   const sofa = parseConfig(new URLSearchParams('model=ellis&legs=turned&legFinish=brass'));
   assert.equal(sofa.legs, 'tapered');
   assert.equal(sofa.legFinish, 'walnut');
+});
+
+test('only Marlow supports fixed centre modules and shared layouts retain their geometry', () => {
+  for (const [modules, width] of [[2,181],[3,246],[4,311],[99,246]]) {
+    const config = parseConfig(new URLSearchParams('model=marlow&width=999&modules=' + modules));
+    assert.equal(config.width, width);
+    assert.deepEqual(parseConfig(new URLSearchParams(configQuery(config))), config);
+    const group = makeFurniture(config);
+    const seats = [];
+    group.traverse(part => { if (part.name === 'Seat cushion') seats.push(part); });
+    assert.equal(seats.length, modules === 99 ? 3 : modules);
+    assert.ok(Math.abs(new Box3().setFromObject(group, true).getSize(new Vector3()).x - width / 100) < .001);
+  }
+  assert.equal(parseConfig(new URLSearchParams('model=wren&modules=4')).modules, undefined);
+});
+
+test('room planning depth includes the matching ottoman', () => {
+  for (const model of models.filter(item => !item.office)) {
+    const group = makeFurniture({...modelDefaults(model), ottoman:true});
+    const size = new Box3().setFromObject(group, true).getSize(new Vector3());
+    assert.equal(Math.round(size.z * 100), model.size[2] + (model.profile === 'sectional' ? 0 : 70), model.id);
+  }
 });
