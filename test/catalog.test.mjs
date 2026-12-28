@@ -9,9 +9,9 @@ const sectional = models.find(({ id }) => id === 'aster');
 
 test('configuration links round-trip custom dimensions, colours, hardware and accessories', () => {
   const config = {
-    ...modelDefaults(sectional),  color: '#63846d', seatColor: 'clay', backColor: 'ink', trimColor: 'blue',
-    finish: 'velvet', layout: 'split', legs: 'metal', legFinish: 'brass',
-    chaise: 'right', ottoman: true, ottomanColor: 'dune', pillows: true, pillowColor: '#123456',
+    ...modelDefaults(sectional),  color: '#63846d',
+    finish: 'woven', layout: 'individual', legs: 'block', legFinish: 'oak',
+    chaise: 'right', ottoman: true, ottomanColor: '#63846d', pillows: true, pillowColor: '#63846d',
   };
   assert.deepEqual(parseConfig(new URLSearchParams(configQuery(config))), config);
   assert.match(assetUrl(config), /^\/models\/configuration\.glb\?/);
@@ -71,15 +71,10 @@ test('custom accessory and chaise geometry is included in the downloadable GLB',
   }
 });
 
-test('chair options survive sharing and change the exported parts', async () => {
-  const config = parseConfig(new URLSearchParams('model=director&arms=None&base=Glides&headrest=Compact&lumbar=Deep&seatColor=blue'));
-  assert.deepEqual(parseConfig(new URLSearchParams(configQuery(config))), config);
-  const chair = makeFurniture(config);
-  assert.equal(chair.getObjectByName('Arm support'), undefined);
-  assert.ok(chair.getObjectByName('Headrest'));
-  const bytes = Buffer.from(await exportFurniture(config));
-  const glb = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
-  for (const name of ['Seat upholstery', 'Back upholstery']) {
-    assert.ok(glb.materials.find(material => material.name === name)?.normalTexture);
-  }
+test('incompatible chair and sofa options cannot override construction', () => {
+  const chair = parseConfig(new URLSearchParams('model=director&legFinish=oak&arms=None&finish=woven&ottoman=1'));
+  assert.deepEqual(chair, modelDefaults(models.find(model => model.id === 'director')));
+  const sofa = parseConfig(new URLSearchParams('model=ellis&legs=turned&legFinish=brass'));
+  assert.equal(sofa.legs, 'tapered');
+  assert.equal(sofa.legFinish, 'walnut');
 });

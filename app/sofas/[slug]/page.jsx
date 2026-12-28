@@ -39,7 +39,7 @@ export default async function SofaPage({ params }) {
               <div><dt>Standard size</dt><dd>{model.size.join(' × ')} cm (W × H × D)</dd></div>
               <div><dt>Shown in</dt><dd>{colorLabel(defaults.color)} {fabric.toLowerCase()}</dd></div>
             </dl>
-            <p>Preview upholstery and frame finishes in the 3D studio.</p>
+            <p>Explore the available finishes in the 3D studio.</p>
             <div className="product-detail-actions">
               <Link className="store-button" href={`/studio?model=${model.id}`}>Configure {model.name} <ArrowRight size={16} aria-hidden="true" /></Link>
               <a className="store-button store-button-outline" href={`mailto:info@gridandlogic.com?subject=${quoteSubject}`}>Request a quote <ArrowUpRight size={16} aria-hidden="true" /></a>

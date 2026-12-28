@@ -5,8 +5,8 @@ import Link from 'next/link';
 import { Box, Camera, Check, Download, Link2, RotateCcw, ScanLine } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
-  chairOptions, panels, colorLabel, colorValue, configQuery, defaultConfig, dimensionKeys, fabrics, finishes,
-  getModel, legFinishes, legStyles, modelDefaults, parseConfig, seatLayouts,
+  colorLabel, colorValue, configQuery, defaultConfig, dimensionKeys, fabrics, finishes,
+  getModel, optionsFor, legFinishes, legStyles, modelDefaults, parseConfig, seatLayouts,
 } from '../lib/catalog.mjs';
 import Brand from './brand';
 import ThemeToggle from './theme-toggle';
@@ -45,21 +45,13 @@ function OptionPhoto({ index }) {
     (index % 3) * 50 + '% ' + Math.floor(index / 3) * 50 + '%' }} />;
 }
 
-function Accessory({ label, enabled, colour, config, toggle, choose, index }) {
-  const matching = colour === config.color;
-  return <div>
+function Accessory({ label, enabled, toggle, index }) {
+  return (
     <button className="accessory" aria-pressed={enabled} onClick={toggle}>
       <OptionPhoto index={index} />{label}
       {enabled && <Check size={16} />}
     </button>
-    {enabled && <>
-      <div className="choice-options">
-        <button aria-pressed={matching} onClick={() => choose(config.color)}>Match</button>
-        <button aria-pressed={!matching} onClick={() => choose(config.color === 'ivory' ? 'ink' : 'ivory')}>Contrast</button>
-      </div>
-      {!matching && <Swatches label={label} value={colour} finish={config.finish} onChange={choose} />}
-    </>}
-  </div>;
+  );
 }
 
 function download(blob, filename) {
@@ -72,7 +64,6 @@ function download(blob, filename) {
 }
 
 export default function Configurator() {
-  const [zone, setZone] = useState('color');
   const [config, setConfig] = useState(defaultConfig);
   const [angle, setAngle] = useState('perspective');
   const [revision, setRevision] = useState(0);
@@ -83,6 +74,7 @@ export default function Configurator() {
   const engine = useRef(null);
   const shareDialog = useRef(null);
   const model = getModel(config.model);
+  const options = optionsFor(model);
   const isReady = ready === model.id;
   const dimensions = dimensionKeys.map((key) => config[key]).join(' × ');
 
@@ -104,10 +96,12 @@ export default function Configurator() {
   function select(field, value) {
     const next = { ...config, [field]: value };
     if (field === 'color') {
-      for (const key of Object.keys(panels)) next[key] = value;
-      for (const key of ['pillowColor', 'ottomanColor']) {
-        if (config[key] === config.color) next[key] = value;
-      }
+      next.pillowColor = value;
+      next.ottomanColor = value;
+    }
+    if (field === 'legs') {
+      const available = options.finishes(value);
+      if (!available.some(({ id }) => id === next.legFinish)) next.legFinish = available[0].id;
     }
     setSelection(next);
   }
@@ -158,9 +152,7 @@ export default function Configurator() {
       `Fabric: ${nameOf(finishes, config.finish)}`,
       !model.office && `Seat cushions: ${nameOf(seatLayouts, config.layout)}`,
       !model.office && `Legs: ${nameOf(legStyles, config.legs)} · ${nameOf(legFinishes, config.legFinish)}`,
-      ...Object.entries(panels).map(([key, label]) => label + ' · ' + colorLabel(config[key])),
-      ...(model.office ? Object.keys(chairOptions).map(key => key + ' · ' + config[key]) : []),
-      model.office && 'Frame · ' + nameOf(legFinishes, config.legFinish),
+      model.office && 'Caster frame · ' + nameOf(legFinishes, config.legFinish),
       model.profile === 'sectional' && `Chaise: ${nameOf(chaiseOptions, config.chaise)}`,
       `Throw pillows: ${config.pillows ? colorLabel(config.pillowColor) : 'None'}`,
       `Ottoman: ${config.ottoman ? colorLabel(config.ottomanColor) : 'None'}`,
@@ -213,61 +205,44 @@ export default function Configurator() {
           <div className="panel-heading">
             <h1>{model.name}</h1>
             <button className="text-button" onClick={() => {
-              setZone('color');
               setSelection(modelDefaults(model));
               setView('perspective');
               setNotice('Configuration reset.');
             }}>Reset</button>
           </div>
           <p className="standard">Standard size · {dimensions} cm (W × H × D)</p>
+          {model.office && <p className="standard">Black swivel frame · Five-star caster base</p>}
           {!model.office && <section className="section accessories">
-            <Accessory label="Ottoman" index={4} enabled={config.ottoman} colour={config.ottomanColor} config={config}
-              toggle={() => select('ottoman', !config.ottoman)} choose={(id) => select('ottomanColor', id)} />
-            <Accessory label="Pillows" index={5} enabled={config.pillows} colour={config.pillowColor} config={config}
-              toggle={() => select('pillows', !config.pillows)} choose={(id) => select('pillowColor', id)} />
+            {options.ottoman && <Accessory label="Ottoman" index={4} enabled={config.ottoman}
+              toggle={() => select('ottoman', !config.ottoman)} />}
+            {options.pillows && <Accessory label="Pillows" index={5} enabled={config.pillows}
+              toggle={() => select('pillows', !config.pillows)} />}
           </section>}
           <section className="section">
-            <fieldset className="panel-zones">
-              <legend>Upholstery</legend>
-              <div className="choice-options">
-                {Object.entries({ color: 'All', ...panels }).map(([key, label]) =>
-                  <button key={key} aria-pressed={zone === key} onClick={() => setZone(key)}>{label}</button>)}
-              </div>
-            </fieldset>
-            <Swatches label={finishes.find(({ id }) => id === config.finish).name} value={config[zone]}
-              finish={config.finish} onChange={(id) => select(zone, id)} />
-            {zone !== 'color' && config[zone] !== config.color &&
-              <button className="text-button" onClick={() => select(zone, config.color)}>Match main colour</button>}
+            <Swatches label={finishes.find(({ id }) => id === config.finish).name} value={config.color}
+              finish={config.finish} onChange={(id) => select('color', id)} />
             {model.profile === 'sectional' && <fieldset className="chaise">
               <legend>Chaise side</legend>
               <div className="choice-options">{chaiseOptions.map(({ id, name }) =>
                 <button key={id} aria-pressed={config.chaise === id} onClick={() => select('chaise', id)}>{name}</button>)}</div>
             </fieldset>}
           </section>
-          <section className="section">
-            {model.office && Object.entries(chairOptions).map(([key, values]) =>
-              <fieldset key={key} className="chair-choice">
-                <legend>{{ headrest: 'Headrest', arms: 'Armrests', lumbar: 'Lumbar support', base: 'Base' }[key]}</legend>
-                <div className="choice-options">
-                  {values.map(value => <button key={value} aria-pressed={config[key] === value}
-                    onClick={() => select(key, value)}>{value}</button>)}
-                </div>
-              </fieldset>)}
-            {!model.office && <fieldset>
+          {!model.office && <section className="section">
+            {options.legs.length > 1 && <fieldset>
               <legend>Leg style</legend>
-              <div className="physical-options">{legStyles.map(({ id, name }, index) =>
+              <div className="physical-options">{options.legs.map(({ id, name }) =>
                 <button key={id} aria-pressed={config.legs === id} onClick={() => select('legs', id)}>
-                  <OptionPhoto index={index} />{name}
+                  <OptionPhoto index={legStyles.findIndex(style => style.id === id)} />{name}
                 </button>)}</div>
             </fieldset>}
             <fieldset className="leg-colours">
-              <legend>{model.office ? 'Frame finish' : 'Leg finish'}</legend>
-              <div className="physical-options">{legFinishes.map(({ id, name, color }) =>
+              <legend>{model.profile === 'timber' ? 'Timber finish' : 'Leg finish'}</legend>
+              <div className="physical-options">{options.finishes(config.legs).map(({ id, name, color }) =>
                 <button key={id} aria-pressed={config.legFinish === id} onClick={() => select('legFinish', id)}>
                   <span style={{ backgroundColor: color }} />{name}
                 </button>)}</div>
             </fieldset>
-          </section>
+          </section>}
           <div className="actions">
             <Link className="button primary" href={`/ar?${configQuery(config)}`}><ScanLine size={18} /> View at home</Link>
             <button className="button secondary" onClick={saveSpec}><Download size={17} /> Download configuration</button>

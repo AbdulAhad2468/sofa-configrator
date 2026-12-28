@@ -36,7 +36,7 @@ export default function Home() {
             </div>
             <div className="store-material-list">
               {finishes.map(({ id, name }) => (
-                <Link href={`/studio?model=marlow&finish=${id}`} key={id}>
+                <Link href={`/studio?model=${({ woven: 'ellis', velvet: 'celine', boucle: 'marlow', leather: 'briar' })[id]}&finish=${id}`} key={id}>
                   <div className="store-material-sample" style={{
                     backgroundColor: materialColors[id],
                     backgroundImage: `url('/materials/${id}-color.jpg')`,
