@@ -33,7 +33,7 @@ test('ten distinct models respect configured sofa dimensions', () => {
   for (const model of models) {
     const config = { ...modelDefaults(model), width: model.size[0] + 7 };
     const sofa = makeFurniture(config).getObjectByName('Sofa');
-    const size = new Box3().setFromObject(sofa).getSize(new Vector3()).toArray();
+    const size = new Box3().setFromObject(sofa, true).getSize(new Vector3()).toArray();
     for (const [index, key] of ['width', 'height', 'depth'].entries()) {
       assert.ok(Math.abs(size[index] - config[key] / 100) < .001, `${model.id} ${key}`);
     }
@@ -55,7 +55,17 @@ test('custom accessory and chaise geometry is included in the downloadable GLB',
   assert.equal(bytes.toString('ascii', 0, 4), 'glTF');
   assert.equal(bytes.readUInt32LE(4), 2);
   assert.equal(bytes.readUInt32LE(8), bytes.length);
-  const glb = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
+  const jsonEnd = 20 + bytes.readUInt32LE(12);
+  const glb = JSON.parse(bytes.toString('utf8', 20, jsonEnd));
+  assert.equal(glb.images.length, 3);
+  for (const image of glb.images) {
+    const { byteOffset } = glb.bufferViews[image.bufferView];
+    assert.equal(bytes.readUInt16BE(jsonEnd + 8 + byteOffset), 0xffd8);
+  }
+  const fabric = glb.materials.find(({ name }) => name === 'Upholstery');
+  assert.ok(fabric.normalTexture);
+  assert.ok(fabric.pbrMetallicRoughness.baseColorTexture);
+  assert.ok(fabric.pbrMetallicRoughness.metallicRoughnessTexture);
   for (const name of ['Chaise deck', 'Throw pillow', 'Ottoman']) {
     assert.ok(glb.nodes.some((node) => node.name === name), name);
   }

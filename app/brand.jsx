@@ -1,10 +1,11 @@
 import Image from 'next/image';
+import Link from 'next/link';
 
 export default function Brand() {
   return (
-    <a className="wordmark" href="https://gridandlogic.com" aria-label="Grid & Logic home">
-      <Image src="/brand-mark.svg" alt="" width={36} height={36} />
+    <Link className="wordmark" href="/" aria-label="Grid & Logic home">
+      <span className="brand-icon"><Image src="/brand-mark.svg" alt="" width={54} height={54} /></span>
       <span>Grid &amp; Logic</span>
-    </a>
+    </Link>
   );
 }

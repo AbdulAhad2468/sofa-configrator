@@ -4,7 +4,7 @@ import './globals.css';
 
 export const metadata = {
   title: {
-    default: 'Sofa Configurator | Grid & Logic',
+    default: 'Sofa Collection | Grid & Logic',
     template: '%s | Grid & Logic',
   },
   description: 'Design and customise ten original sofas in the Grid & Logic 3D studio.',

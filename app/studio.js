@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { makeFurniture } from '../lib/furniture.mjs';
+import { mapNames, materialMapUrl, textureRepeat } from '../lib/material-maps.mjs';
 
 const cameraAngles = {
   perspective: [.70, .34, 1.6],
@@ -14,23 +15,43 @@ const framingKeys = ['model', 'width', 'height', 'depth', 'ottoman', 'chaise'];
 function disposeObject(object) {
   const geometries = new Set();
   const materials = new Set();
-  const textures = new Set();
   object.traverse((child) => {
     if (!child.isMesh) return;
     geometries.add(child.geometry);
     for (const material of [child.material].flat()) {
       materials.add(material);
-      if (material.bumpMap) textures.add(material.bumpMap);
     }
   });
   geometries.forEach((geometry) => geometry.dispose());
   materials.forEach((material) => material.dispose());
-  textures.forEach((texture) => texture.dispose());
+}
+
+function contactShadow() {
+  const surface = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    vertexShader: 'varying vec2 positionUv; void main() { positionUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'varying vec2 positionUv; void main() { vec2 p = abs(positionUv - 0.5) * 2.0; float falloff = pow(p.x, 3.0) + pow(p.y, 3.0); gl_FragColor = vec4(0.20, 0.17, 0.14, (1.0 - smoothstep(0.18, 1.0, falloff)) * 0.19); }',
+  });
+  const plane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), surface);
+  plane.rotation.x = -Math.PI / 2;
+  plane.visible = false;
+  return plane;
+}
+
+function placeContact(plane, group) {
+  plane.visible = Boolean(group);
+  if (!group) return;
+  const bounds = new THREE.Box3().setFromObject(group);
+  const center = bounds.getCenter(new THREE.Vector3());
+  const size = bounds.getSize(new THREE.Vector3());
+  plane.position.set(center.x, -.005, center.z);
+  plane.scale.set(size.x * 1.23, size.z * 1.35, 1);
 }
 
 export function createStudio(container, onContextLost) {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#f0efec');
+  scene.background = new THREE.Color('#f9f9f8');
   const camera = new THREE.PerspectiveCamera(35, 1, .025, 60);
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -42,7 +63,7 @@ export function createStudio(container, onContextLost) {
   canvas.setAttribute('aria-label', 'Interactive 3D sofa preview');
   container.appendChild(canvas);
 
-  scene.add(new THREE.HemisphereLight('#ffffff', '#b5aa9c', 2.15));
+  scene.add(new THREE.HemisphereLight('#ffffff', '#b1a99e', 2.0));
   const key = new THREE.DirectionalLight('#fff5e8', 2.4);
   key.position.set(-2.8, 6, 4);
   key.castShadow = true;
@@ -56,11 +77,16 @@ export function createStudio(container, onContextLost) {
   fill.position.set(3, 2, -5);
   scene.add(fill);
 
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: .22 }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: .105 }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = -.008;
   ground.receiveShadow = true;
   scene.add(ground);
+
+  const contact = [contactShadow(), contactShadow()];
+  scene.add(...contact);
+  const textureLoader = new THREE.TextureLoader();
+  const materialCache = new Map();
 
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
@@ -132,6 +158,22 @@ export function createStudio(container, onContextLost) {
   controls.update(0);
   resize();
 
+  function materialMaps(finish) {
+    if (materialCache.has(finish)) return materialCache.get(finish);
+    const maps = {};
+    for (const key of Object.keys(mapNames)) {
+      const texture = textureLoader.load(materialMapUrl(finish, key), scheduleDraw);
+      texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+      texture.repeat.set(textureRepeat, textureRepeat);
+      texture.flipY = false;
+      texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      if (key === 'map') texture.colorSpace = THREE.SRGBColorSpace;
+      maps[key] = texture;
+    }
+    materialCache.set(finish, maps);
+    return maps;
+  }
+
   function clearModel() {
     if (!model) return;
     scene.remove(model);
@@ -141,7 +183,7 @@ export function createStudio(container, onContextLost) {
 
   function apply(next) {
     if (contextLost) return false;
-    const furniture = makeFurniture(next, { textured: true });
+    const furniture = makeFurniture(next, materialMaps(next.finish));
     furniture.traverse((child) => {
       if (!child.isMesh) return;
       child.castShadow = true;
@@ -152,6 +194,8 @@ export function createStudio(container, onContextLost) {
     model = furniture;
     config = next;
     scene.add(furniture);
+    placeContact(contact[0], furniture.getObjectByName('Sofa'));
+    placeContact(contact[1], furniture.getObjectByName('Ottoman'));
     if (reframe) fit();
     scheduleDraw();
     return true;
@@ -171,6 +215,7 @@ export function createStudio(container, onContextLost) {
       scheduleDraw();
     },
     dispose() {
+      contextLost = true;
       controls.removeEventListener('change', scheduleDraw);
       observer.disconnect();
       clearModel();
@@ -178,7 +223,9 @@ export function createStudio(container, onContextLost) {
       clock.dispose();
       controls.dispose();
       disposeObject(ground);
-        key.shadow.dispose();
+      contact.forEach(disposeObject);
+      for (const maps of materialCache.values()) Object.values(maps).forEach((texture) => texture.dispose());
+      key.shadow.dispose();
       renderer.dispose();
       canvas.removeEventListener('webglcontextlost', markContextLost);
       canvas.remove();

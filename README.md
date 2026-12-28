@@ -1,6 +1,6 @@
-# Grid & Logic sofa configurator
+# Grid & Logic sofa storefront
 
-Next.js App Router application with a Three.js studio and ten original sofa designs. The previous `/index.html` and `/ar.html` links redirect to their current routes.
+A white furniture storefront, ten sofa designs and a Three.js studio. The catalog lives at `/`, products at `/sofas/[slug]`, and the studio at `/studio`. Previously shared root configuration links redirect into the studio with their options.
 
 ## Development
 
@@ -11,10 +11,10 @@ npm ci
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000). Run `npm test` to check configuration validation, geometry and GLB export. Run `npm run build` and `npm start` for a production build.
+Open [localhost:3000](http://localhost:3000). Run `npm test` to check configuration validation, model dimensions and textured GLB export. Run `npm run build` and `npm start` for production.
 
-## Studio
+## Studio and room preview
 
-Switch between the white and black interface themes. Choose a sofa and configure its width, height, depth, seat cushions, upholstery, legs and accessories. The sectional also offers a reversible chaise. Copy a configuration link or download a PNG and text specification.
+Choose the sofa dimensions, seating layout, upholstery, frame and accessories. Switch the studio between white and black, share the configuration, or download the PNG and specification. The room viewer and 3D download use the same configured, metre-scale geometry and upholstery maps. Floor placement at fixed scale requires a compatible phone and HTTPS.
 
-The **View at home** page loads a GLB generated from the same configuration, including selected accessories. It can also be downloaded. Room placement requires a compatible device and browser, and normally an HTTPS deployment. Studio fabric microtexture is previewed in the studio renderer. The downloadable GLB retains geometry, colours and material finish.
+The catalog uses generated product illustrations. Linen, velvet, bouclé and leather maps use the CC0 [Rough Linen](https://polyhaven.com/a/rough_linen), [Velour Velvet](https://polyhaven.com/a/velour_velvet), [Wool Bouclé](https://polyhaven.com/a/wool_boucle) and [Brown Leather](https://polyhaven.com/a/brown_leather) materials from Poly Haven.

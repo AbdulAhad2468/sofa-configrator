@@ -130,7 +130,7 @@ export default function Configurator() {
   }
 
   function configurationUrl() {
-    const url = new URL('/', window.location.origin);
+    const url = new URL('/studio', window.location.origin);
     url.search = configQuery(config);
     return url.href;
   }
