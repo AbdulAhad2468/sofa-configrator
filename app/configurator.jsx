@@ -2,10 +2,14 @@
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import Brand from './brand';
 import { Box, Camera, Check, ChevronDown, Download, Link2, RotateCcw, ScanLine } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { configQuery, defaultConfig, fabrics, finishes, getModel, models, parseConfig } from '../lib/catalog.mjs';
+import {
+  colorLabel, colorValue, configQuery, defaultConfig, dimensionKeys, dimensionRange, fabrics, finishes,
+  getModel, legFinishes, legStyles, modelDefaults, models, parseConfig, seatLayouts,
+} from '../lib/catalog.mjs';
+import Brand from './brand';
+import ThemeToggle from './theme-toggle';
 
 const Preview = dynamic(() => import('./preview'), {
   ssr: false,
@@ -19,10 +23,12 @@ const angles = [
   ['top', 'Top'],
 ];
 
+const chaiseOptions = [{ id: 'left', name: 'Left' }, { id: 'right', name: 'Right' }];
+
 function Swatches({ label, value, onChange }) {
   return (
     <fieldset className="swatches">
-      <legend>{label} <span>{fabrics.find(({ id }) => id === value).name}</span></legend>
+      <legend>{label} <span>{colorLabel(value)}</span></legend>
       <div className="swatch-list">
         {fabrics.map(({ id, color, name }) => (
           <button key={id} type="button" className="swatch" aria-pressed={id === value}
@@ -32,7 +38,46 @@ function Swatches({ label, value, onChange }) {
           </button>
         ))}
       </div>
+      <label className="custom-colour">
+        <input type="color" aria-label={`Custom ${label.toLowerCase()}`} value={colorValue(value)}
+          onChange={(event) => onChange(event.target.value)} />
+        Custom colour
+      </label>
     </fieldset>
+  );
+}
+
+function Choices({ label, options, value, onChange }) {
+  return (
+    <fieldset className="choices">
+      <legend>{label}</legend>
+      <div className="choice-options">
+        {options.map(({ id, name, color }) => (
+          <button key={id} type="button" onClick={() => onChange(id)} aria-pressed={value === id}>
+            {color && <i style={{ '--choice-color': color }} />}{name}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+function Toggle({ label, value, onChange }) {
+  return (
+    <label className="toggle">
+      {label}
+      <input type="checkbox" checked={value} onChange={(event) => onChange(event.target.checked)} />
+      <span aria-hidden="true" />
+    </label>
+  );
+}
+
+function Section({ label, initialOpen, children }) {
+  return (
+    <details className="section accordion" open={initialOpen || undefined}>
+      <summary>{label}<ChevronDown size={17} aria-hidden="true" /></summary>
+      <div className="accordion-body">{children}</div>
+    </details>
   );
 }
 
@@ -57,18 +102,25 @@ export default function Configurator() {
   const shareDialog = useRef(null);
   const model = getModel(config.model);
   const isReady = ready === model.id;
-  const dimensions = model.size?.map((value) => Math.round(value * 100)).join(' × ');
+  const dimensions = dimensionKeys.map((key) => config[key]).join(' × ');
 
   useEffect(() => {
-    const updateFromUrl = () => setConfig(parseConfig(new URLSearchParams(window.location.search)));
-    updateFromUrl();
-    window.addEventListener('popstate', updateFromUrl);
-    return () => window.removeEventListener('popstate', updateFromUrl);
+    const restore = () => setConfig(parseConfig(new URLSearchParams(window.location.search)));
+    restore();
+    window.addEventListener('popstate', restore);
+    return () => window.removeEventListener('popstate', restore);
   }, []);
 
-  function select(field, value) {
-    setConfig((current) => ({ ...current, [field]: value }));
+  function setSelection(next) {
+    const url = new URL(window.location.href);
+    url.search = configQuery(next);
+    window.history.replaceState(null, '', url);
+    setConfig(next);
     setNotice('');
+  }
+
+  function select(field, value) {
+    setSelection({ ...config, [field]: value });
   }
 
   function setView(view) {
@@ -106,18 +158,23 @@ export default function Configurator() {
   }
 
   function saveSpec() {
+    const nameOf = (options, value) => options.find(({ id }) => id === value).name;
     const details = [
       'Grid & Logic sofa configuration',
       model.name,
       model.collection,
       `Seats: ${model.seats}`,
-      dimensions && `Width × height × depth: ${dimensions} cm`,
-      `Upholstery: ${fabrics.find(({ id }) => id === config.color).name}`,
-      `Finish: ${finishes.find(({ id }) => id === config.finish).name}`,
-      `Ottoman: ${config.ottoman ? fabrics.find(({ id }) => id === config.ottomanColor).name : 'None'}`,
+      `Width × height × depth: ${dimensions} cm`,
+      `Upholstery: ${colorLabel(config.color)}`,
+      `Fabric: ${nameOf(finishes, config.finish)}`,
+      `Seat cushions: ${nameOf(seatLayouts, config.layout)}`,
+      `Legs: ${nameOf(legStyles, config.legs)} · ${nameOf(legFinishes, config.legFinish)}`,
+      model.profile === 'sectional' && `Chaise: ${nameOf(chaiseOptions, config.chaise)}`,
+      `Throw pillows: ${config.pillows ? colorLabel(config.pillowColor) : 'None'}`,
+      `Ottoman: ${config.ottoman ? colorLabel(config.ottomanColor) : 'None'}`,
       '',
       configurationUrl(),
-    ].filter((line) => line !== undefined).join('\n');
+    ].filter((line) => line !== false).join('\n');
     download(new Blob([details], { type: 'text/plain;charset=utf-8' }), `${model.id}-configuration.txt`);
     setNotice('Configuration details downloaded.');
   }
@@ -127,13 +184,16 @@ export default function Configurator() {
       <header className="masthead">
         <Brand />
         <span className="masthead-label">Sofa configurator</span>
-        <button className="button secondary share" onClick={share}><Link2 size={16} /> Share<span> configuration</span></button>
+        <div className="masthead-actions">
+          <ThemeToggle />
+          <button className="button secondary share" onClick={share}><Link2 size={16} /> Share<span> configuration</span></button>
+        </div>
       </header>
 
       <div className="workspace">
         <section className="studio" aria-label="Sofa preview">
           <div className="stage">
-            <Preview model={model} config={config} angle={angle} spinning={spinning}
+            <Preview config={config} angle={angle} spinning={spinning}
               revision={revision} engine={engine} onReady={setReady} />
             <div className="stage-header">
               <span className="preview-label"><Box size={15} strokeWidth={1.6} /> 3D preview</span>
@@ -153,50 +213,61 @@ export default function Configurator() {
           </div>
           <div className="studio-caption">
             <span>{model.collection}</span>
-            <span>{model.seats} {model.seats === 1 ? 'seat' : 'seats'}{dimensions && <><i />{dimensions} cm <span className="dimension-label">(W × H × D)</span></>}</span>
+            <span>{model.seats} {model.seats === 1 ? 'seat' : 'seats'}<i />{dimensions} cm <span className="dimension-label">(W × H × D)</span></span>
           </div>
         </section>
 
         <aside className="panel" aria-label="Sofa configuration">
           <div className="panel-heading">
             <h1>{model.name}</h1>
-            <button className="text-button" onClick={() => { setConfig(defaultConfig); setView('perspective'); setNotice('Configuration reset.'); }}>Reset</button>
+            <button className="text-button" onClick={() => {
+              setSelection(modelDefaults(model));
+              setView('perspective');
+              setNotice('Configuration reset.');
+            }}>Reset</button>
           </div>
           <div className="section model-section">
             <label htmlFor="sofa-model">Sofa model</label>
             <div className="select-wrap">
-              <select id="sofa-model" value={config.model} onChange={(event) => select('model', event.target.value)}>
-                <optgroup label="Original collection">
-                  {models.filter(({ file }) => file).map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-                </optgroup>
-                <optgroup label="Studio collection">
-                  {models.filter(({ profile }) => profile).map(({ id, name, collection }) => (
-                    <option key={id} value={id}>{name} · {collection}</option>
-                  ))}
-                </optgroup>
+              <select id="sofa-model" value={config.model} onChange={(event) => setSelection(modelDefaults(getModel(event.target.value)))}>
+                {models.map(({ id, name, collection }) => <option key={id} value={id}>{name} · {collection}</option>)}
               </select>
-              <ChevronDown size={17} />
+              <ChevronDown size={17} aria-hidden="true" />
             </div>
           </div>
-          <div className="section material-section">
-            <Swatches label="Upholstery" value={config.color} onChange={(id) => select('color', id)} />
-            <fieldset className="finish">
-              <legend>Finish</legend>
-              <div className="finish-options">
-                {finishes.map(({ id, name }) => (
-                  <button key={id} onClick={() => select('finish', id)} aria-pressed={config.finish === id}>{name}</button>
-                ))}
-              </div>
-            </fieldset>
-          </div>
-          <div className="section ottoman-section">
-            <label className="toggle">
-              Add ottoman
-              <input type="checkbox" checked={config.ottoman} onChange={(event) => select('ottoman', event.target.checked)} />
-              <span aria-hidden="true" />
-            </label>
+
+          <Section label="Upholstery" initialOpen>
+            <Swatches label="Sofa colour" value={config.color} onChange={(id) => select('color', id)} />
+            <Choices label="Fabric" options={finishes} value={config.finish} onChange={(id) => select('finish', id)} />
+          </Section>
+
+          <Section label="Dimensions & seating">
+            {dimensionKeys.map((key) => (
+              <label className="dimension-control" key={key}>
+                <span>{key}</span>
+                <output>{config[key]} cm</output>
+                <input type="range" aria-label={key[0].toUpperCase() + key.slice(1)} {...dimensionRange(model, key)}
+                  step="1" value={config[key]} onChange={(event) => select(key, Number(event.target.value))} />
+              </label>
+            ))}
+            {model.seats > 1 && <Choices label="Seat cushions" options={model.seats > 2 ? seatLayouts : seatLayouts.filter(({ id }) => id !== 'split')}
+              value={config.layout} onChange={(id) => select('layout', id)} />}
+            {model.profile === 'sectional' && <Choices label="Chaise side" options={chaiseOptions}
+              value={config.chaise} onChange={(id) => select('chaise', id)} />}
+          </Section>
+
+          <Section label="Legs & frame">
+            <Choices label="Leg style" options={legStyles} value={config.legs} onChange={(id) => select('legs', id)} />
+            <Choices label="Finish" options={legFinishes} value={config.legFinish} onChange={(id) => select('legFinish', id)} />
+          </Section>
+
+          <Section label="Accessories">
+            <Toggle label="Add throw pillows" value={config.pillows} onChange={(value) => select('pillows', value)} />
+            {config.pillows && <Swatches label="Pillow colour" value={config.pillowColor} onChange={(id) => select('pillowColor', id)} />}
+            <Toggle label="Add ottoman" value={config.ottoman} onChange={(value) => select('ottoman', value)} />
             {config.ottoman && <Swatches label="Ottoman colour" value={config.ottomanColor} onChange={(id) => select('ottomanColor', id)} />}
-          </div>
+          </Section>
+
           <div className="actions">
             <Link className="button primary" href={`/ar?${configQuery(config)}`}><ScanLine size={18} /> View at home</Link>
             <button className="button secondary" onClick={saveSpec}><Download size={17} /> Download configuration</button>

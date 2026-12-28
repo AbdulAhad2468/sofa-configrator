@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import Brand from '../brand';
+import ThemeToggle from '../theme-toggle';
 import { assetUrl, configQuery, getModel, parseConfig } from '../../lib/catalog.mjs';
 import RoomViewer from './room-viewer';
 
@@ -10,17 +11,22 @@ export default async function RoomPage({ searchParams }) {
   const params = new URLSearchParams(Object.entries(query).filter(([, value]) => typeof value === 'string'));
   const config = parseConfig(params);
   const model = getModel(config.model);
+  const src = assetUrl(config);
 
   return (
     <main className="shell room">
       <header className="masthead">
         <Brand />
-        <Link className="button secondary" href={`/?${configQuery(config)}`}>Back to configuration</Link>
+        <div className="masthead-actions">
+          <ThemeToggle />
+          <Link className="button secondary" href={`/?${configQuery(config)}`}>Back to studio</Link>
+        </div>
       </header>
       <section className="room-content">
         <h1>{model.name}</h1>
-        <p>Use a compatible phone to place the base model in your room.</p>
-        <RoomViewer key={model.id} src={assetUrl(model)} name={model.name} />
+        <p>Place your configured sofa in your room with a compatible phone.</p>
+        <RoomViewer key={src} src={src} name={model.name} />
+        <a className="button secondary room-download" href={src} download={`${model.id}.glb`}>Download 3D model</a>
       </section>
     </main>
   );

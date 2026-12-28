@@ -1,38 +1,62 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { assetUrl, configQuery, defaultConfig, getModel, models, parseConfig } from '../lib/catalog.mjs';
+import { Box3, Vector3 } from 'three';
+import { assetUrl, configQuery, defaultConfig, dimensionRange, modelDefaults, models, parseConfig } from '../lib/catalog.mjs';
+import { makeFurniture } from '../lib/furniture.mjs';
+import { exportFurniture } from '../lib/furniture-export.mjs';
 
-test('configuration links round-trip the selected model and options', () => {
-  const config = { model: 'atlas', color: 'olive', finish: 'velvet', ottoman: true, ottomanColor: 'sand' };
+const sectional = models.find(({ id }) => id === 'aster');
+
+test('configuration links round-trip custom dimensions, colours, hardware and accessories', () => {
+  const config = {
+    ...modelDefaults(sectional), width: 307, height: 82, depth: 182, color: '#63846d',
+    finish: 'velvet', layout: 'split', legs: 'metal', legFinish: 'brass',
+    chaise: 'right', ottoman: true, ottomanColor: 'dune', pillows: true, pillowColor: '#123456',
+  };
   assert.deepEqual(parseConfig(new URLSearchParams(configQuery(config))), config);
+  assert.match(assetUrl(config), /^\/models\/configuration\.glb\?/);
 });
 
-test('invalid share parameters fall back to safe catalog defaults', () => {
-  assert.deepEqual(parseConfig(new URLSearchParams('model=../../bad.glb&color=off&finish=bad&ottoman=0')), defaultConfig);
+test('invalid links fall back to safe defaults and dimensions are clamped', () => {
+  assert.deepEqual(parseConfig(new URLSearchParams('model=../../bad.glb&color=css&finish=bad&ottoman=0')), defaultConfig);
+  const config = parseConfig(new URLSearchParams('model=aster&width=999&height=20&depth=-21&chaise=middle'));
+  assert.equal(config.width, dimensionRange(sectional, 'width').max);
+  assert.equal(config.height, dimensionRange(sectional, 'height').min);
+  assert.equal(config.depth, sectional.size[2]);
+  assert.equal(config.chaise, 'left');
+  assert.equal(parseConfig(new URLSearchParams('model=single_sofa.glb')).model, 'wren');
 });
 
-test('legacy AR model filenames still map to the original assets', () => {
-  assert.equal(getModel().id, defaultConfig.model);
-  assert.equal(assetUrl(getModel('double__sofa.glb')), '/double__sofa.glb');
-  assert.equal(assetUrl(getModel('single_sofa.glb')), '/single_sofa.glb');
-});
-
-test('the catalog has two legacy sofas and ten distinct, loadable studio assets', async () => {
-  assert.equal(models.length, 12);
-  assert.equal(models.filter(({ profile }) => profile).length, 10);
-  assert.equal(new Set(models.map(({ id }) => id)).size, 12);
-  const geometrySignatures = new Set();
+test('ten distinct models respect configured sofa dimensions', () => {
+  assert.equal(models.length, 10);
+  const signatures = new Set();
   for (const model of models) {
-    const bytes = await readFile(new URL(`../public${assetUrl(model)}`, import.meta.url));
-    assert.equal(bytes.toString('ascii', 0, 4), 'glTF', model.id);
-    assert.equal(bytes.readUInt32LE(4), 2, model.id);
-    assert.equal(bytes.readUInt32LE(8), bytes.length, model.id);
-    if (!model.profile) continue;
-    const info = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
-    assert.ok(info.meshes.length > 0, model.id);
-    assert.ok(info.materials.some(({ name }) => name === 'Upholstery'), model.id);
-    geometrySignatures.add(JSON.stringify({ nodes: info.nodes.slice(1), accessors: info.accessors }));
+    const config = { ...modelDefaults(model), width: model.size[0] + 7 };
+    const sofa = makeFurniture(config).getObjectByName('Sofa');
+    const size = new Box3().setFromObject(sofa).getSize(new Vector3()).toArray();
+    for (const [index, key] of ['width', 'height', 'depth'].entries()) {
+      assert.ok(Math.abs(size[index] - config[key] / 100) < .001, `${model.id} ${key}`);
+    }
+    const pieces = [];
+    sofa.traverse((object) => {
+      if (object.isMesh) pieces.push([object.name, ...object.position.toArray(), object.geometry.attributes.position.count]);
+    });
+    signatures.add(JSON.stringify(pieces));
   }
-  assert.equal(geometrySignatures.size, 10);
+  assert.equal(signatures.size, 10);
+});
+
+test('custom accessory and chaise geometry is included in the downloadable GLB', async () => {
+  const config = { ...modelDefaults(sectional), chaise: 'right', pillows: true, ottoman: true };
+  const furniture = makeFurniture(config);
+  assert.ok(furniture.getObjectByName('Chaise deck').position.x > 0);
+  assert.ok(furniture.getObjectByName('Ottoman').position.x < 0);
+  const bytes = Buffer.from(await exportFurniture(config));
+  assert.equal(bytes.toString('ascii', 0, 4), 'glTF');
+  assert.equal(bytes.readUInt32LE(4), 2);
+  assert.equal(bytes.readUInt32LE(8), bytes.length);
+  const glb = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
+  for (const name of ['Chaise deck', 'Throw pillow', 'Ottoman']) {
+    assert.ok(glb.nodes.some((node) => node.name === name), name);
+  }
 });

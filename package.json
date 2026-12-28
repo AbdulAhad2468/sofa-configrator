@@ -6,8 +6,7 @@
     "test": "node --test",
     "dev": "node ./node_modules/next/dist/bin/next dev",
     "build": "node ./node_modules/next/dist/bin/next build",
-    "start": "node ./node_modules/next/dist/bin/next start",
-    "models": "node scripts/generate-models.mjs"
+    "start": "node ./node_modules/next/dist/bin/next start"
   },
   "repository": {
     "type": "git",
