@@ -5,13 +5,13 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { colorValue, legFinishes, studioFile } from '../lib/catalog.mjs';
 
 const cameraAngles = {
-  perspective: [.70, .34, 1.6],
+  perspective: [.83, .49, 1.6],
   front: [0, .18, 1],
   side: [1, .22, 0],
   top: [0, 1, .001],
 };
 
-const framingKeys = ['model', 'width', 'height', 'depth', 'ottoman', 'chaise'];
+const framingKeys = ['model', 'pillows', 'width', 'height', 'depth', 'ottoman', 'chaise'];
 
 function disposeObject(object) {
   const geometries = new Set();
@@ -35,37 +35,75 @@ function disposeObject(object) {
   }
 }
 
-function contactShadow() {
-  const surface = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    vertexShader: 'varying vec2 positionUv; void main() { positionUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'varying vec2 positionUv; void main() { vec2 p = abs(positionUv - 0.5) * 2.0; float falloff = pow(p.x, 3.0) + pow(p.y, 3.0); gl_FragColor = vec4(0.20, 0.17, 0.14, (1.0 - smoothstep(0.18, 1.0, falloff)) * 0.19); }',
-  });
-  const plane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), surface);
-  plane.rotation.x = -Math.PI / 2;
-  plane.visible = false;
-  return plane;
-}
-
-function placeContact(plane, group) {
-  plane.visible = Boolean(group);
-  if (!group) return;
-  const bounds = new THREE.Box3().setFromObject(group);
+// Capture distance to the floor from below. Three height bands keep the feet
+// crisp and spread the shadow progressively under raised cushions and shells.
+function floorShadow(renderer, scene, model) {
+  const bounds = new THREE.Box3().setFromObject(model,true);
   const center = bounds.getCenter(new THREE.Vector3());
-  const size = bounds.getSize(new THREE.Vector3());
-  plane.position.set(center.x, -.005, center.z);
-  plane.scale.set(size.x * 1.23, size.z * 1.35, 1);
+  const span = Math.max(bounds.max.x-bounds.min.x,bounds.max.z-bounds.min.z) + 1.1;
+  const size = 512;
+  const eye = new THREE.OrthographicCamera(-span/2,span/2,span/2,-span/2,.01,1.5);
+  eye.position.set(center.x,-.1,center.z);
+  eye.up.set(0,0,1);
+  eye.lookAt(center.x,0,center.z);
+  const target = new THREE.WebGLRenderTarget(size,size);
+  const depth = new THREE.ShaderMaterial({
+    side:THREE.DoubleSide,
+    vertexShader:`varying float height;
+      void main(){
+        vec4 p=modelMatrix*vec4(position,1.);
+        height=max(0.,p.y);
+        gl_Position=projectionMatrix*viewMatrix*p;
+      }`,
+    fragmentShader:`varying float height;
+      void main(){gl_FragColor=vec4(exp(-height*vec3(46.,7.,2.6)),1.);}`,
+  });
+  const pixels = new Uint8Array(size*size*4);
+  const background = scene.background;
+  const shadowEnabled = renderer.shadowMap.enabled;
+  try {
+    scene.overrideMaterial=depth;
+    scene.background=new THREE.Color(0);
+    renderer.shadowMap.enabled=false;
+    renderer.setRenderTarget(target);
+    renderer.render(scene,eye);
+    renderer.readRenderTargetPixels(target,0,0,size,size,pixels);
+  } finally {
+    renderer.setRenderTarget(null);
+    renderer.shadowMap.enabled=shadowEnabled;
+    scene.overrideMaterial=null;
+    scene.background=background;
+    depth.dispose();
+    target.dispose();
+  }
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=size;
+  const layer=canvas.cloneNode();
+  const ctx=canvas.getContext('2d'), source=layer.getContext('2d');
+  const mask=source.createImageData(size,size);
+  for(const [channel,blur,opacity] of [[2,.135,.43],[1,.052,.38],[0,.009,.78]]){
+    for(let i=0;i<pixels.length;i+=4) mask.data[i+3]=pixels[i+channel];
+    source.putImageData(mask,0,0);
+    ctx.filter='blur('+blur*size/span+'px)';
+    ctx.globalAlpha=opacity;
+    ctx.drawImage(layer,0,0);
+  }
+  const plane=new THREE.Mesh(new THREE.PlaneGeometry(span,span),new THREE.MeshBasicMaterial({
+    map:new THREE.CanvasTexture(canvas),color:0x241c15,transparent:true,depthWrite:false,toneMapped:false,
+  }));
+  plane.rotation.x=-Math.PI/2;
+  plane.position.set(center.x,-.002,center.z);
+  return plane;
 }
 
 export function createStudio(container, onContextLost) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#f9f9f8');
-  const camera = new THREE.PerspectiveCamera(35, 1, .025, 60);
+  const camera = new THREE.PerspectiveCamera(28, 1, .025, 60);
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.04;
+  renderer.toneMappingExposure = .96;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const canvas = renderer.domElement;
@@ -79,29 +117,22 @@ export function createStudio(container, onContextLost) {
   room.dispose();
   generator.dispose();
   scene.environment = environment.texture;
-  scene.environmentIntensity = .52;
-  scene.add(new THREE.HemisphereLight('#ffffff', '#b1a99e', 1.15));
+  scene.environmentIntensity = .43;
+  scene.add(new THREE.HemisphereLight('#ffffff', '#b1a99e', .77));
   const key = new THREE.DirectionalLight('#fff5e8', 2.4);
-  key.position.set(-4.5, 5, 3);
+  key.position.set(-4.5, 6, 3.5);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
-  key.shadow.radius = 6;
+  key.shadow.radius = 12;
   Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, far: 14 });
   key.shadow.normalBias = .009;
   key.shadow.bias = -.00013;
   scene.add(key);
-  const fill = new THREE.DirectionalLight('#f4f7ff', 1.28);
+  const fill = new THREE.DirectionalLight('#f4f7ff', 1.53);
   fill.position.set(3, 2, -5);
   scene.add(fill);
 
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: .105 }));
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -.008;
-  ground.receiveShadow = true;
-  scene.add(ground);
-
-  const contact = [contactShadow(), contactShadow()];
-  scene.add(...contact);
+  let ground;
   const loader = new GLTFLoader();
   let current, pending, request = 0;
 
@@ -260,9 +291,16 @@ export function createStudio(container, onContextLost) {
     }
     const reframe = !config || framingKeys.some(key=>config[key]!==next[key]);
     config = next;
-    placeContact(contact[0], model.getObjectByName('Sofa'));
-    placeContact(contact[1], model.getObjectByName('Ottoman'));
-    if (reframe) fit();
+    if (reframe || ground?.userData.file !== file) {
+      if (ground) {
+        scene.remove(ground);
+        disposeObject(ground);
+      }
+      ground=floorShadow(renderer,scene,model);
+      ground.userData.file=file;
+      scene.add(ground);
+      fit();
+    }
     scheduleDraw();
     return true;
   }
@@ -289,8 +327,7 @@ export function createStudio(container, onContextLost) {
       cancelAnimationFrame(frame);
       clock.dispose();
       controls.dispose();
-      disposeObject(ground);
-      contact.forEach(disposeObject);
+      if (ground) disposeObject(ground);
       environment.dispose();
       key.shadow.dispose();
       renderer.dispose();
