@@ -104,7 +104,7 @@ legend span { float: right; font-size: 12px; color: var(--muted); font-weight: 4
 .leg-colours, .chaise { margin-top: 15px; }
 .fabric-grid { grid-template-columns: repeat(5,minmax(0,1fr)); }
 .accessories .fabric-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
-.fabric-grid button { aspect-ratio: 1; background-size: 190px; background-blend-mode: soft-light; display: grid; place-items: center; color: white; }
+.fabric-grid button { aspect-ratio: 1; background-size: 260px; background-blend-mode: multiply; display: grid; place-items: center; color: white; }
 .fabric-grid svg { filter: drop-shadow(0 1px 2px black); }
 .panel button[aria-pressed=true] { outline: 1px solid var(--ink); outline-offset: 2px; }
 .panel button:hover { border-color: var(--ink); }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { makeFurniture } from '../lib/furniture.mjs';
 import { mapNames, materialMapUrl, textureRepeat } from '../lib/material-maps.mjs';
@@ -63,17 +64,25 @@ export function createStudio(container, onContextLost) {
   canvas.setAttribute('aria-label', 'Interactive 3D sofa preview');
   container.appendChild(canvas);
 
-  scene.add(new THREE.HemisphereLight('#ffffff', '#b1a99e', 2.0));
+  // Broad studio reflections reveal the fabric nap and polished hardware.
+  const room = new RoomEnvironment();
+  const generator = new THREE.PMREMGenerator(renderer);
+  const environment = generator.fromScene(room, .06);
+  room.dispose();
+  generator.dispose();
+  scene.environment = environment.texture;
+  scene.environmentIntensity = .52;
+  scene.add(new THREE.HemisphereLight('#ffffff', '#b1a99e', 1.15));
   const key = new THREE.DirectionalLight('#fff5e8', 2.4);
-  key.position.set(-2.8, 6, 4);
+  key.position.set(-4.5, 5, 3);
   key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
-  key.shadow.radius = 3;
+  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.radius = 6;
   Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, far: 14 });
   key.shadow.normalBias = .009;
   key.shadow.bias = -.00013;
   scene.add(key);
-  const fill = new THREE.DirectionalLight('#f4f7ff', .72);
+  const fill = new THREE.DirectionalLight('#f4f7ff', 1.28);
   fill.position.set(3, 2, -5);
   scene.add(fill);
 
@@ -128,10 +137,23 @@ export function createStudio(container, onContextLost) {
     if (!model) return;
     const bounds = new THREE.Box3().setFromObject(model);
     const focus = bounds.getCenter(new THREE.Vector3());
-    const radius = bounds.getBoundingSphere(new THREE.Sphere()).radius;
-    const vertical = THREE.MathUtils.degToRad(camera.fov / 2);
-    const horizontal = Math.atan(Math.tan(vertical) * camera.aspect);
-    const distance = radius / Math.sin(Math.min(vertical, horizontal)) * (camera.aspect > 1 ? .93 : 1.04);
+    // Fit the projected silhouette, including the footstool, at any aspect ratio.
+    const eye = new THREE.Vector3(...cameraAngles[view]).normalize();
+    const right = new THREE.Vector3().crossVectors(camera.up, eye).normalize();
+    const up = new THREE.Vector3().crossVectors(eye, right);
+    const slope = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const point = new THREE.Vector3();
+    let distance = controls.minDistance;
+    model.traverse((mesh) => {
+      if (!mesh.isMesh) return;
+      const positions = mesh.geometry.attributes.position;
+      for (let i = 0; i < positions.count; i++) {
+        point.fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld).sub(focus);
+        const extent = Math.max(Math.abs(point.dot(right)) / (camera.aspect * .84),
+          Math.abs(point.dot(up)) / .76);
+        distance = Math.max(distance, point.dot(eye) + extent / slope);
+      }
+    });
     controls.reset();
     controls.target.copy(focus);
     camera.position.copy(focus).add(new THREE.Vector3(...cameraAngles[view]).setLength(distance));
@@ -225,6 +247,7 @@ export function createStudio(container, onContextLost) {
       disposeObject(ground);
       contact.forEach(disposeObject);
       for (const maps of materialCache.values()) Object.values(maps).forEach((texture) => texture.dispose());
+      environment.dispose();
       key.shadow.dispose();
       renderer.dispose();
       canvas.removeEventListener('webglcontextlost', markContextLost);
