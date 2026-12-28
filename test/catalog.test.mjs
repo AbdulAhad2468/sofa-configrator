@@ -9,7 +9,7 @@ const sectional = models.find(({ id }) => id === 'aster');
 
 test('configuration links round-trip custom dimensions, colours, hardware and accessories', () => {
   const config = {
-    ...modelDefaults(sectional),  color: '#63846d',
+    ...modelDefaults(sectional),  color: '#63846d', seatColor: 'clay', backColor: 'ink', trimColor: 'blue',
     finish: 'velvet', layout: 'split', legs: 'metal', legFinish: 'brass',
     chaise: 'right', ottoman: true, ottomanColor: 'dune', pillows: true, pillowColor: '#123456',
   };
@@ -68,5 +68,18 @@ test('custom accessory and chaise geometry is included in the downloadable GLB',
   assert.ok(fabric.pbrMetallicRoughness.metallicRoughnessTexture);
   for (const name of ['Chaise deck', 'Throw pillow', 'Ottoman']) {
     assert.ok(glb.nodes.some((node) => node.name === name), name);
+  }
+});
+
+test('chair options survive sharing and change the exported parts', async () => {
+  const config = parseConfig(new URLSearchParams('model=director&arms=None&base=Glides&headrest=Compact&lumbar=Deep&seatColor=blue'));
+  assert.deepEqual(parseConfig(new URLSearchParams(configQuery(config))), config);
+  const chair = makeFurniture(config);
+  assert.equal(chair.getObjectByName('Arm support'), undefined);
+  assert.ok(chair.getObjectByName('Headrest'));
+  const bytes = Buffer.from(await exportFurniture(config));
+  const glb = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
+  for (const name of ['Seat upholstery', 'Back upholstery']) {
+    assert.ok(glb.materials.find(material => material.name === name)?.normalTexture);
   }
 });
