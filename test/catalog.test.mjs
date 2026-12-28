@@ -101,3 +101,31 @@ test('room planning depth includes the matching ottoman', () => {
     assert.equal(Math.round(size.z * 100), model.size[2] + (model.profile === 'sectional' ? 0 : 70), model.id);
   }
 });
+
+test('every product exports sourced geometry and material maps within the AR file budget', async () => {
+  const configurations = models.map(model => ({
+    ...modelDefaults(model), pillows: !model.office, ottoman: !model.office,
+  }));
+  for (const modules of [2,4]) {
+    configurations.push(parseConfig(new URLSearchParams('model=marlow&pillows=1&ottoman=1&modules=' + modules)));
+  }
+  for (const config of configurations) {
+    const bytes = Buffer.from(await exportFurniture(config));
+    const gltf = JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)));
+    const parts = gltf.nodes.map(n => n.extras?.part).filter(Boolean);
+    assert.ok(parts.some(id => !['pillow','scatter','block'].includes(id)),config.model);
+    assert.ok(bytes.length < 4500000, config.model + ' export size ' + bytes.length);
+    for (const mesh of gltf.meshes) {
+      for (const primitive of mesh.primitives) {
+        const attrs = primitive.attributes;
+        assert.ok(Number.isInteger(attrs.NORMAL), mesh.name);
+        const position = gltf.accessors[attrs.POSITION];
+        assert.ok([...position.min, ...position.max].every(Number.isFinite));
+        if (gltf.materials[primitive.material].name === 'Upholstery') {
+          assert.equal(gltf.accessors[attrs.TEXCOORD_0].count, position.count);
+          assert.equal(gltf.accessors[attrs.COLOR_0].count, position.count);
+        }
+      }
+    }
+  }
+});
