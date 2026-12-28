@@ -16,7 +16,7 @@ export default function Home() {
         <section className="store-container store-hero" aria-labelledby="store-title">
           <div className="store-hero-copy">
             <h1 id="store-title">A sofa that fits your life.</h1>
-            <p>Explore ten designs and make every detail your own, from the size and shape to the fabric and finish.</p>
+            <p>Explore sofas and desk chairs, then choose the upholstery and finishing touches.</p>
             <a className="store-button" href="#collection">Explore collection <ArrowDown size={16} aria-hidden="true" /></a>
           </div>
           <Link className="store-hero-image" href="/sofas/marlow" aria-label="Explore the Marlow sofa">

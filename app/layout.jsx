@@ -7,7 +7,7 @@ export const metadata = {
     default: 'Sofa Collection | Grid & Logic',
     template: '%s | Grid & Logic',
   },
-  description: 'Design and customise ten original sofas in the Grid & Logic 3D studio.',
+  description: 'Design and customise sofas and computer chairs in the Grid & Logic 3D studio.',
   applicationName: 'Grid & Logic Sofa Configurator',
   authors: [{ name: 'Grid & Logic', url: 'https://gridandlogic.com' }],
   icons: { icon: '/brand-icon.svg' },

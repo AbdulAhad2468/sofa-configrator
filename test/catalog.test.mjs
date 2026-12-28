@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Box3, Vector3 } from 'three';
-import { assetUrl, configQuery, defaultConfig, dimensionRange, modelDefaults, models, parseConfig } from '../lib/catalog.mjs';
+import { assetUrl, configQuery, defaultConfig, modelDefaults, models, parseConfig } from '../lib/catalog.mjs';
 import { makeFurniture } from '../lib/furniture.mjs';
 import { exportFurniture } from '../lib/furniture-export.mjs';
 
@@ -9,7 +9,7 @@ const sectional = models.find(({ id }) => id === 'aster');
 
 test('configuration links round-trip custom dimensions, colours, hardware and accessories', () => {
   const config = {
-    ...modelDefaults(sectional), width: 307, height: 82, depth: 182, color: '#63846d',
+    ...modelDefaults(sectional),  color: '#63846d',
     finish: 'velvet', layout: 'split', legs: 'metal', legFinish: 'brass',
     chaise: 'right', ottoman: true, ottomanColor: 'dune', pillows: true, pillowColor: '#123456',
   };
@@ -17,21 +17,21 @@ test('configuration links round-trip custom dimensions, colours, hardware and ac
   assert.match(assetUrl(config), /^\/models\/configuration\.glb\?/);
 });
 
-test('invalid links fall back to safe defaults and dimensions are clamped', () => {
+test('invalid links fall back to safe defaults and standard dimensions are enforced', () => {
   assert.deepEqual(parseConfig(new URLSearchParams('model=../../bad.glb&color=css&finish=bad&ottoman=0')), defaultConfig);
   const config = parseConfig(new URLSearchParams('model=aster&width=999&height=20&depth=-21&chaise=middle'));
-  assert.equal(config.width, dimensionRange(sectional, 'width').max);
-  assert.equal(config.height, dimensionRange(sectional, 'height').min);
+  assert.equal(config.width, sectional.size[0]);
+  assert.equal(config.height, sectional.size[1]);
   assert.equal(config.depth, sectional.size[2]);
   assert.equal(config.chaise, 'left');
   assert.equal(parseConfig(new URLSearchParams('model=single_sofa.glb')).model, 'wren');
 });
 
-test('ten distinct models respect configured sofa dimensions', () => {
-  assert.equal(models.length, 10);
+test('all seating models respect standard dimensions', () => {
+  assert.equal(models.length, 13);
   const signatures = new Set();
   for (const model of models) {
-    const config = { ...modelDefaults(model), width: model.size[0] + 7 };
+    const config = modelDefaults(model);
     const sofa = makeFurniture(config).getObjectByName('Sofa');
     const size = new Box3().setFromObject(sofa, true).getSize(new Vector3()).toArray();
     for (const [index, key] of ['width', 'height', 'depth'].entries()) {
@@ -43,7 +43,7 @@ test('ten distinct models respect configured sofa dimensions', () => {
     });
     signatures.add(JSON.stringify(pieces));
   }
-  assert.equal(signatures.size, 10);
+  assert.equal(signatures.size, 13);
 });
 
 test('custom accessory and chaise geometry is included in the downloadable GLB', async () => {

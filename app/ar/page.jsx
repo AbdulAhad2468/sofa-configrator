@@ -24,8 +24,8 @@ export default async function RoomPage({ searchParams }) {
       </header>
       <section className="room-content">
         <h1>{model.name}</h1>
-        <p>Place your configured sofa on the floor at its selected size with a compatible phone.</p>
-        <dl className="room-dimensions" aria-label="Sofa dimensions">
+        <p>Place your configured seating on the floor at its selected size with a compatible phone.</p>
+        <dl className="room-dimensions" aria-label="Standard dimensions">
           {dimensionKeys.map((key) => <div key={key}><dt>{key}</dt><dd>{config[key]} cm</dd></div>)}
         </dl>
         <RoomViewer key={src} src={src} name={model.name} />

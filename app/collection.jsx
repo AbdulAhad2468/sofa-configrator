@@ -7,10 +7,11 @@ import { models } from '../lib/catalog.mjs';
 import ProductArt from './product-art';
 
 const filters = [
-  { name: 'All sofas', matches: () => true },
+  { name: 'All seating', matches: () => true },
   { name: '3-seaters', matches: (model) => model.seats === 3 },
   { name: 'Sectionals', matches: (model) => model.profile === 'sectional' },
-  { name: 'Compact', matches: (model) => model.seats < 3 },
+  { name: 'Compact', matches: (model) => !model.office && model.seats < 3 },
+  { name: 'Computer chairs', matches: (model) => model.office },
 ];
 
 export default function Collection() {
@@ -20,7 +21,7 @@ export default function Collection() {
   return (
     <section className="store-container store-collection" id="collection" aria-labelledby="collection-title">
       <div className="collection-heading">
-        <h2 id="collection-title">The sofa collection</h2>
+        <h2 id="collection-title">The seating collection</h2>
         <div className="collection-filters" role="group" aria-label="Filter sofas">
           {filters.map((filter) => (
             <button type="button" key={filter.name} onClick={() => setActive(filter)} aria-pressed={active === filter}>
@@ -29,7 +30,7 @@ export default function Collection() {
           ))}
         </div>
       </div>
-      <p className="sr-only" role="status">{visible.length} sofas</p>
+      <p className="sr-only" role="status">{visible.length} designs</p>
       <div className="product-grid">
         {visible.map((model) => (
           <article key={model.id}>

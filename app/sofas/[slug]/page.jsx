@@ -13,7 +13,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const model = models.find(({ id }) => id === slug);
-  return model ? { title: `${model.name} sofa`, description: `${model.collection}. Configure yours in the Grid & Logic studio.` } : {};
+  return model ? { title: `${model.name}`, description: `${model.collection}. Configure yours in the Grid & Logic studio.` } : {};
 }
 
 export default async function SofaPage({ params }) {
@@ -28,7 +28,7 @@ export default async function SofaPage({ params }) {
     <div className="storefront">
       <StoreHeader />
       <main className="store-container product-page">
-        <Link className="collection-back" href="/#collection"><ArrowLeft size={16} aria-hidden="true" /> All sofas</Link>
+        <Link className="collection-back" href="/#collection"><ArrowLeft size={16} aria-hidden="true" /> All seating</Link>
         <article className="product-detail">
           <ProductArt model={model} />
           <div className="product-detail-content">
@@ -39,7 +39,7 @@ export default async function SofaPage({ params }) {
               <div><dt>Standard size</dt><dd>{model.size.join(' × ')} cm (W × H × D)</dd></div>
               <div><dt>Shown in</dt><dd>{colorLabel(defaults.color)} {fabric.toLowerCase()}</dd></div>
             </dl>
-            <p>Change the size, fabric, leg finish and accessories in the 3D studio.</p>
+            <p>Preview upholstery and frame finishes in the 3D studio.</p>
             <div className="product-detail-actions">
               <Link className="store-button" href={`/studio?model=${model.id}`}>Configure {model.name} <ArrowRight size={16} aria-hidden="true" /></Link>
               <a className="store-button store-button-outline" href={`mailto:info@gridandlogic.com?subject=${quoteSubject}`}>Request a quote <ArrowUpRight size={16} aria-hidden="true" /></a>
