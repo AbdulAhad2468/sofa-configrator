@@ -6,6 +6,7 @@ import { createStudio } from './studio';
 export default function Preview({ config, angle, spinning, revision, engine, onReady }) {
   const container = useRef(null);
   const [attempt, setAttempt] = useState(0);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -28,15 +29,20 @@ export default function Preview({ config, angle, spinning, revision, engine, onR
   }, [attempt, engine, onReady]);
 
   useEffect(() => {
-    try {
-      if (engine.current?.apply(config)) {
+    let active = true;
+    if (!engine.current) return;
+    onReady(null);
+    const timer = setTimeout(() => { if (active) setLoading(true); }, 140);
+    engine.current.apply(config).then(applied => {
+      if (active && applied) {
         setError('');
         onReady(config.model);
       }
-    } catch {
-      setError('This sofa could not be rendered.');
-      onReady(null);
-    }
+    }).catch(() => {
+      if (active) setError('Could not load this model.');
+    })
+    .finally(() => { clearTimeout(timer); if (active) setLoading(false); });
+    return () => { active=false; clearTimeout(timer); };
   }, [attempt, config, engine, onReady]);
 
   useEffect(() => { engine.current?.fit(angle); }, [angle, attempt, revision, engine]);
@@ -45,6 +51,7 @@ export default function Preview({ config, angle, spinning, revision, engine, onR
   return (
     <div className="preview">
       <div className="canvas" ref={container} />
+      {loading && !error && <div className="stage-overlay" role="status"><span className="spinner" />Loading model</div>}
       {error && <div className="stage-overlay" role="alert">
         <span>{error}</span>
         <button className="button secondary" onClick={() => { setError(''); setAttempt((value) => value + 1); }}>Retry preview</button>

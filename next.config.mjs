@@ -2,7 +2,7 @@ const nextConfig = {
   agentRules: false,
   experimental: { agentUpgrade: false },
   devIndicators: false,
-  outputFileTracingIncludes: { '/models/configuration.glb': ['./public/materials/*.jpg'] },
+  outputFileTracingIncludes: { '/models/configuration.glb': ['./public/seating/*.glb'] },
   async redirects() {
     return [
       { source: '/', has: [{ type: 'query', key: 'model' }], destination: '/studio', permanent: false },

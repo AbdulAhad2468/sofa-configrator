@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { makeFurniture } from '../lib/furniture.mjs';
-import { mapNames, materialMapUrl, textureRepeat } from '../lib/material-maps.mjs';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { colorValue, legFinishes, studioFile } from '../lib/catalog.mjs';
 
 const cameraAngles = {
   perspective: [.70, .34, 1.6],
@@ -24,7 +24,15 @@ function disposeObject(object) {
     }
   });
   geometries.forEach((geometry) => geometry.dispose());
-  materials.forEach((material) => material.dispose());
+  const textures = new Set();
+  for (const material of materials) {
+    for (const value of Object.values(material)) if (value?.isTexture) textures.add(value);
+    material.dispose();
+  }
+  for (const texture of textures) {
+    texture.dispose();
+    texture.image?.close?.();
+  }
 }
 
 function contactShadow() {
@@ -94,12 +102,8 @@ export function createStudio(container, onContextLost) {
 
   const contact = [contactShadow(), contactShadow()];
   scene.add(...contact);
-  const textureLoader = new THREE.TextureLoader();
-  const materialCache = new Map();
-  const timber = textureLoader.load('/materials/timber.jpg', scheduleDraw);
-  timber.wrapS = timber.wrapT = THREE.RepeatWrapping;
-  timber.colorSpace = THREE.SRGBColorSpace;
-  timber.flipY = false;
+  const loader = new GLTFLoader();
+  let current, pending, request = 0;
 
   const controls = new OrbitControls(camera, canvas);
   controls.enableDamping = true;
@@ -184,44 +188,80 @@ export function createStudio(container, onContextLost) {
   controls.update(0);
   resize();
 
-  function materialMaps(finish) {
-    if (materialCache.has(finish)) return materialCache.get(finish);
-    const maps = {};
-    for (const key of Object.keys(mapNames)) {
-      const texture = textureLoader.load(materialMapUrl(finish, key), scheduleDraw);
-      texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-      texture.repeat.set(textureRepeat, textureRepeat);
-      texture.flipY = false;
-      texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-      if (key === 'map') texture.colorSpace = THREE.SRGBColorSpace;
-      maps[key] = texture;
-    }
-    materialCache.set(finish, maps);
-    return maps;
-  }
-
-  function clearModel() {
-    if (!model) return;
-    scene.remove(model);
-    disposeObject(model);
-    model = null;
-  }
-
-  function apply(next) {
-    if (contextLost) return false;
-    const furniture = makeFurniture(next, materialMaps(next.finish), timber);
-    furniture.traverse((child) => {
-      if (!child.isMesh) return;
-      child.castShadow = true;
-      child.receiveShadow = true;
+  async function loadProduct(file) {
+    const {scene:product, parser} = await loader.loadAsync('/seating/' + file);
+    const accessories = [];
+    product.traverse(parent => {
+      for (const id of parent.userData.optional ?? []) accessories.push({parent,id});
     });
-    const reframe = !config || framingKeys.some((key) => config[key] !== next[key]);
-    clearModel();
-    model = furniture;
+    const items = await Promise.all(accessories.map(async ({parent,id}) => ({
+      parent, object:await parser.getDependency('node',id),
+    })));
+    for (const {parent,object} of items) parent.add(object);
+    const materials = new Set();
+    product.traverse(child => {
+      if (!child.isMesh) return;
+      child.castShadow = child.receiveShadow = true;
+      materials.add(child.material);
+      for(const map of [child.material.map,child.material.normalMap,child.material.roughnessMap]){
+        if(map) map.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      }
+    });
+    const timber = [...materials].find(m=>m.name==='Legs and frame')?.map;
+    return {file,product,items,materials,timber};
+  }
+
+  function release(asset) {
+    if (!asset) return;
+    for (const {parent,object} of asset.items) parent.add(object);
+    for (const m of asset.materials) if (m.name==='Legs and frame') m.map=asset.timber;
+    asset.product.removeFromParent();
+    disposeObject(asset.product);
+  }
+
+  async function apply(next) {
+    if (contextLost) return false;
+    const serial = ++request;
+    const file = studioFile(next);
+    if (file !== current?.file) {
+      if (pending?.file !== file) {
+        const task = {file};
+        pending = task;
+        task.promise = loadProduct(file).then(asset => {
+          if (pending !== task || contextLost) { release(asset); return null; }
+          return asset;
+        }).finally(()=>{ if (pending===task) pending=null; });
+      }
+      const asset = await pending.promise;
+      if (!asset || serial !== request || contextLost) return false;
+      release(current);
+      current = asset;
+      model = asset.product;
+      scene.add(model);
+    } else pending = null;
+
+    const finish = legFinishes.find(item=>item.id===next.legFinish);
+    for (const m of current.materials) {
+      if (m.name==='Upholstery' || m.name==='Piping') {
+        m.color.set(colorValue(next.color));
+        if (m.name==='Piping') m.color.multiplyScalar(.69);
+      }
+      if (m.name==='Legs and frame') {
+        m.color.set(finish.color);
+        m.metalness = next.legs==='metal' ? Math.max(.58,finish.metalness) : finish.metalness;
+        const map = finish.metalness ? null : current.timber;
+        if (m.map !== map) { m.map=map; m.needsUpdate=true; }
+      }
+    }
+    for (const {parent,object} of current.items) {
+      const enabled = object.name==='Pillows' ? next.pillows : next.ottoman;
+      if (enabled && !object.parent) parent.add(object);
+      if (!enabled) object.removeFromParent();
+    }
+    const reframe = !config || framingKeys.some(key=>config[key]!==next[key]);
     config = next;
-    scene.add(furniture);
-    placeContact(contact[0], furniture.getObjectByName('Sofa'));
-    placeContact(contact[1], furniture.getObjectByName('Ottoman'));
+    placeContact(contact[0], model.getObjectByName('Sofa'));
+    placeContact(contact[1], model.getObjectByName('Ottoman'));
     if (reframe) fit();
     scheduleDraw();
     return true;
@@ -244,14 +284,13 @@ export function createStudio(container, onContextLost) {
       contextLost = true;
       controls.removeEventListener('change', scheduleDraw);
       observer.disconnect();
-      clearModel();
+      pending=null;
+      release(current);
       cancelAnimationFrame(frame);
       clock.dispose();
       controls.dispose();
       disposeObject(ground);
       contact.forEach(disposeObject);
-      for (const maps of materialCache.values()) Object.values(maps).forEach((texture) => texture.dispose());
-      timber.dispose();
       environment.dispose();
       key.shadow.dispose();
       renderer.dispose();

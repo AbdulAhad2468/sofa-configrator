@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Interactive 3D sofa configurator",
   "scripts": {
+    "models": "node scripts/bake-seating.mjs",
     "test": "node --test",
     "dev": "node ./node_modules/next/dist/bin/next dev",
     "build": "node ./node_modules/next/dist/bin/next build",

@@ -1,15 +1,9 @@
-# Seating geometry
+# Grid & Logic seating library
 
-The following [Poly Haven CC0 assets](https://polyhaven.com/license) supplied mesh components. The catalogue contains custom adaptations, not manufacturer CAD files. No Axon geometry or materials are bundled.
+The 13 products in public/seating are complete glTF 2.0 binaries. Each file includes the full furniture geometry, material textures, per-vertex ambient shadows and a metre-scale transform. Eight more files cover the two additional Marlow widths, the opposite Aster chaise and five alternative leg designs.
 
-| Source | Artist | Adaptation |
-| --- | --- | --- |
-| [Sofa 02](https://polyhaven.com/a/sofa_02) | Kirill Sannikov | Briar tufted surround and bench |
-| [Modern Arm Chair 01](https://polyhaven.com/a/modern_arm_chair_01) | Vibrant Nordic | Ellis timber sides and back brace, upholstery for conventional and modular seating |
-| [Mid Century Lounge Chair](https://polyhaven.com/a/mid_century_lounge_chair) | Kuutti Siitonen | Axis and Director seat, shell, back and liner fitted to caster bases |
-| [Ottoman 01](https://polyhaven.com/a/Ottoman_01) | Caspian Fortune | Ottoman, modular units, chaise, apron, headrest and daybed |
-| [Throw Pillows 01](https://polyhaven.com/a/throw_pillows_01) | Serhii Khromov | Two matching accessory cushions |
+These are original models authored from the catalogue pictures. The unpictured backs, hardware and undersides are interpreted details. They are visualisations, with no manufacturing or load-bearing specifications implied.
 
-The glTF mesh parts were split at connected components after applying world transforms. lib/seating-data.mjs stores each vertex count and base64 buffer. Each vertex contains eight signed little-endian 16-bit values (position XYZ, normal XYZ, UV) scaled by 10,000. Unsigned 16-bit triangle indices follow. lib/seating-parts.mjs decodes and smooths each upholstered part once, then fits it to the catalogue design. Finishes are supplied by the configurator.
+Run `npm run models` after editing scripts/sculpt.mjs, textures or design dimensions. The build script projects each design from 40 directions to bake ambient occlusion. scripts/pack.mjs embeds the fabric, hardware and grain maps. Run `npm test` before publishing the resulting GLBs.
 
-Run `node scripts/bake-seating.mjs` after changing base geometry or mesh order. The bake uses 40 depth projections and stores one byte of ambient visibility per vertex, shared between repeated modules. Accessories are separate from the bake so they can be removed without leaving shadows.
+The default scene contains the complete product. Accessories are optional nodes stored in the same file. Their parent nodes record the indices in extras.optional. The studio toggles those nodes locally. The AR route activates the selected nodes and changes material factors without rebuilding the mesh. Only the selected GLB is downloaded by the web viewer.

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Box3, Vector3 } from 'three';
 import { assetUrl, configQuery, defaultConfig, modelDefaults, models, parseConfig } from '../lib/catalog.mjs';
-import { makeFurniture } from '../lib/furniture.mjs';
+import { makeFurniture } from '../scripts/sculpt.mjs';
 import { exportFurniture } from '../lib/furniture-export.mjs';
 
 const sectional = models.find(({ id }) => id === 'aster');
@@ -102,7 +102,7 @@ test('room planning depth includes the matching ottoman', () => {
   }
 });
 
-test('every product exports sourced geometry and material maps within the AR file budget', async () => {
+test('all authored products retain upholstery, accessories and material maps within the AR file budget', async () => {
   const configurations = models.map(model => ({
     ...modelDefaults(model), pillows: !model.office, ottoman: !model.office,
   }));
@@ -112,8 +112,16 @@ test('every product exports sourced geometry and material maps within the AR fil
   for (const config of configurations) {
     const bytes = Buffer.from(await exportFurniture(config));
     const gltf = JSON.parse(bytes.toString('utf8',20,20+bytes.readUInt32LE(12)));
-    const parts = gltf.nodes.map(n => n.extras?.part).filter(Boolean);
-    assert.ok(parts.some(id => !['pillow','scatter','block'].includes(id)),config.model);
+    const active = new Set();
+    function visit(index) {
+      const node = gltf.nodes[index];
+      active.add(node.name);
+      node.children?.forEach(visit);
+    }
+    gltf.scenes[gltf.scene].nodes.forEach(visit);
+    assert.ok(active.has('Sofa'));
+    assert.equal(active.has('Ottoman'),config.ottoman);
+    assert.equal(active.has('Pillows'),config.pillows);
     assert.ok(bytes.length < 4500000, config.model + ' export size ' + bytes.length);
     for (const mesh of gltf.meshes) {
       for (const primitive of mesh.primitives) {
