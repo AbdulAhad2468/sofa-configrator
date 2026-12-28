@@ -1,0 +1,33 @@
+{
+  "name": "sofa-configurator",
+  "version": "1.0.0",
+  "description": "Interactive 3D sofa configurator",
+  "scripts": {
+    "test": "node --test",
+    "dev": "node ./node_modules/next/dist/bin/next dev",
+    "build": "node ./node_modules/next/dist/bin/next build",
+    "start": "node ./node_modules/next/dist/bin/next start",
+    "models": "node scripts/generate-models.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AbdulAhad2468/sofa-configrator.git"
+  },
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/AbdulAhad2468/sofa-configrator/issues"
+  },
+  "homepage": "https://github.com/AbdulAhad2468/sofa-configrator#readme",
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "private": true,
+  "dependencies": {
+    "@google/model-viewer": "^4.4.0",
+    "lucide-react": "^1.96.0",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "three": "^0.183.2"
+  }
+}
