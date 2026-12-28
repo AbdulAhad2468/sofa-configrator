@@ -1,8 +1,9 @@
 import Link from 'next/link';
+import Brand from '../brand';
 import { assetUrl, configQuery, getModel, parseConfig } from '../../lib/catalog.mjs';
 import RoomViewer from './room-viewer';
 
-export const metadata = { title: 'View at home | Pentatonic' };
+export const metadata = { title: 'View at home' };
 
 export default async function RoomPage({ searchParams }) {
   const query = await searchParams;
@@ -13,7 +14,7 @@ export default async function RoomPage({ searchParams }) {
   return (
     <main className="shell room">
       <header className="masthead">
-        <Link className="wordmark" href={`/?${configQuery(config)}`}>Pentatonic</Link>
+        <Brand />
         <Link className="button secondary" href={`/?${configQuery(config)}`}>Back to configuration</Link>
       </header>
       <section className="room-content">

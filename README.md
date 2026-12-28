@@ -1,4 +1,4 @@
-# Pentatonic sofa configurator
+# Grid & Logic sofa configurator
 
 Next.js App Router application with an interactive Three.js studio. The catalog contains the two original selectable sofas and ten original studio designs. The previous `/index.html` and `/ar.html` links redirect to their Next.js equivalents.
 

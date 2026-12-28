@@ -2,7 +2,8 @@
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { Box, Camera, Check, ChevronDown, Download, Link2, RotateCcw, ScanLine, Sofa } from 'lucide-react';
+import Brand from './brand';
+import { Box, Camera, Check, ChevronDown, Download, Link2, RotateCcw, ScanLine } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { configQuery, defaultConfig, fabrics, finishes, getModel, models, parseConfig } from '../lib/catalog.mjs';
 
@@ -106,7 +107,7 @@ export default function Configurator() {
 
   function saveSpec() {
     const details = [
-      'Pentatonic sofa configuration',
+      'Grid & Logic sofa configuration',
       model.name,
       model.collection,
       `Seats: ${model.seats}`,
@@ -124,7 +125,7 @@ export default function Configurator() {
   return (
     <main className="shell">
       <header className="masthead">
-        <div className="wordmark"><Sofa size={24} strokeWidth={1.5} /> <span>Pentatonic</span></div>
+        <Brand />
         <span className="masthead-label">Sofa configurator</span>
         <button className="button secondary share" onClick={share}><Link2 size={16} /> Share<span> configuration</span></button>
       </header>

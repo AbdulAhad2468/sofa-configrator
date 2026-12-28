@@ -1,10 +1,22 @@
+import { GeistSans } from 'geist/font/sans';
+import { GeistMono } from 'geist/font/mono';
 import './globals.css';
 
 export const metadata = {
-  title: 'Sofa Configurator | Pentatonic',
-  description: 'Explore and customise 12 sofas in an interactive 3D studio.',
+  title: {
+    default: 'Sofa Configurator | Grid & Logic',
+    template: '%s | Grid & Logic',
+  },
+  description: 'Explore and customise 12 sofas in the Grid & Logic 3D studio.',
+  applicationName: 'Grid & Logic Sofa Configurator',
+  authors: [{ name: 'Grid & Logic', url: 'https://gridandlogic.com' }],
+  icons: { icon: '/brand-icon.svg' },
 };
 
 export default function RootLayout({ children }) {
-  return <html lang="en"><body>{children}</body></html>;
+  return (
+    <html lang="en" className={GeistSans.variable} style={{ '--font-geist-mono': GeistMono.style.fontFamily }}>
+      <body>{children}</body>
+    </html>
+  );
 }

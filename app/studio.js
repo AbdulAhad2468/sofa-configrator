@@ -39,7 +39,7 @@ export function disposeObject(object) {
 
 export function createStudio(container, onContextLost) {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#eae4db');
+  scene.background = new THREE.Color('#dce5e8');
   const camera = new THREE.PerspectiveCamera(38, 1, .025, 60);
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -52,7 +52,7 @@ export function createStudio(container, onContextLost) {
   canvas.addEventListener('webglcontextlost', onContextLost);
   container.appendChild(canvas);
 
-  scene.add(new THREE.HemisphereLight('#ffffff', '#aa9280', 2.2));
+  scene.add(new THREE.HemisphereLight('#ffffff', '#a0a8b1', 2.2));
   const key = new THREE.DirectionalLight('#fff4e5', 2.45);
   key.position.set(-3, 6, 4);
   key.castShadow = true;
