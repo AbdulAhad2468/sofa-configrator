@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { Box3, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { models, modelDefaults, optionsFor, marlowLayouts, studioFile } from '../lib/catalog.mjs';
+import { assetConfig, assetUrl, floorDepth, parseConfig, models, modelDefaults, optionsFor, marlowLayouts, studioFile } from '../lib/catalog.mjs';
 import { exportFurniture } from '../lib/furniture-export.mjs';
 
 async function load(bytes) {
@@ -67,5 +67,24 @@ test('inactive accessories stay outside the AR scene and upholstery follows the 
     scene.traverse(node=>{
       if(node.material?.name==='Upholstery') assert.equal(node.material.color.getHexString(),'426a52');
     });
+  }
+});
+
+test('AR URLs preserve each catalogue selection and the combined floor depth',async()=>{
+  globalThis.ProgressEvent ??= class {};
+  for(const {id:model,office} of models) {
+    for(const pillows of ['0','1']) for(const ottoman of ['0','1']) {
+      const config=parseConfig(new URLSearchParams({model,pillows,ottoman,color:'olive'}));
+      const file=assetUrl(config).split('/').pop();
+      assert.deepEqual(assetConfig(file),config,file);
+      assert.equal(config.pillows,!office && pillows==='1');
+      assert.equal(config.ottoman,!office && ottoman==='1');
+      if(pillows!=='1'||ottoman!=='1') continue;
+      const {scene}=await load(await exportFurniture(config));
+      assert.equal(!!scene.getObjectByName('Pillows'),!office,file);
+      assert.equal(!!scene.getObjectByName('Ottoman'),!office,file);
+      const size=new Box3().setFromObject(scene,true).getSize(new Vector3());
+      assert.equal(Math.round(size.z*100),floorDepth(config),file);
+    }
   }
 });

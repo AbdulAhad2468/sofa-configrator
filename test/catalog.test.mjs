@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Box3, Vector3 } from 'three';
-import { assetUrl, configQuery, defaultConfig, modelDefaults, models, parseConfig } from '../lib/catalog.mjs';
+import { assetConfig, assetUrl, configQuery, defaultConfig, modelDefaults, models, parseConfig } from '../lib/catalog.mjs';
 import { makeFurniture } from '../scripts/sculpt.mjs';
 import { exportFurniture } from '../lib/furniture-export.mjs';
 
@@ -14,7 +14,7 @@ test('configuration links round-trip custom dimensions, colours, hardware and ac
     chaise: 'right', ottoman: true, ottomanColor: '#63846d', pillows: true, pillowColor: '#63846d',
   };
   assert.deepEqual(parseConfig(new URLSearchParams(configQuery(config))), config);
-  assert.match(assetUrl(config), /^\/models\/configuration\.glb\?/);
+  assert.deepEqual(assetConfig(assetUrl(config).split('/').pop()),config);
 });
 
 test('invalid links fall back to safe defaults and standard dimensions are enforced', () => {

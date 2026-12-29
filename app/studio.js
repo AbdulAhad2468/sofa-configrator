@@ -1,3 +1,4 @@
+import { studioEffects } from './studio-effects';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -158,6 +159,7 @@ export function createStudio(container, onContextLost) {
   let angle = 'perspective';
   let contextLost = false;
 
+  const effects = studioEffects(renderer,scene,camera,scheduleDraw);
   const clock = new THREE.Timer();
   clock.connect(document);
 
@@ -191,8 +193,8 @@ export function createStudio(container, onContextLost) {
         fitRadius=nextRadius;
       }
     }
-    renderer.render(scene, camera);
-    if (controls.autoRotate) scheduleDraw();
+    effects.render(timestamp);
+    if (controls.autoRotate || effects.moving) scheduleDraw();
   }
 
   function scheduleDraw() {
@@ -338,7 +340,7 @@ export function createStudio(container, onContextLost) {
   }
 
   function snapshot() {
-    renderer.render(scene, camera);
+    effects.render(performance.now());
     return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
   }
 
@@ -346,6 +348,7 @@ export function createStudio(container, onContextLost) {
     apply,
     fit,
     snapshot,
+    effects: effects.update,
     rotate(value) {
       controls.autoRotate = value;
       scheduleDraw();
@@ -360,6 +363,7 @@ export function createStudio(container, onContextLost) {
       clock.dispose();
       controls.dispose();
       if (ground) disposeObject(ground);
+      effects.dispose();
       environment.dispose();
       key.shadow.dispose();
       renderer.dispose();

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createStudio } from './studio';
 
-export default function Preview({ config, angle, spinning, revision, engine, onReady }) {
+export default function Preview({ config, angle, spinning, effects, revision, engine, onReady }) {
   const container = useRef(null);
   const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -45,6 +45,7 @@ export default function Preview({ config, angle, spinning, revision, engine, onR
     return () => { active=false; clearTimeout(timer); };
   }, [attempt, config, engine, onReady]);
 
+  useEffect(() => { engine.current?.effects(effects); }, [effects, attempt, engine]);
   useEffect(() => { engine.current?.fit(angle); }, [angle, attempt, revision, engine]);
   useEffect(() => { engine.current?.rotate(spinning); }, [spinning, attempt, engine]);
 

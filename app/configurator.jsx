@@ -2,10 +2,10 @@
 
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { Box, Camera, Check, Download, Link2, RotateCcw, ScanLine } from 'lucide-react';
+import { Box, Camera, Check, Download, Link2, RotateCcw, ScanLine, SlidersHorizontal } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import {
-  colorLabel, colorValue, configQuery, defaultConfig, dimensionKeys, fabrics, finishes,
+  colorLabel, colorValue, configQuery, floorDepth, defaultConfig, dimensionKeys, fabrics, finishes,
   getModel, marlowLayouts, optionsFor, legFinishes, legStyles, modelDefaults, parseConfig, seatLayouts,
 } from '../lib/catalog.mjs';
 import Brand from './brand';
@@ -15,6 +15,26 @@ const Preview = dynamic(() => import('./preview'), {
   ssr: false,
   loading: () => <div className="stage-overlay" role="status"><span className="spinner" />Loading 3D studio</div>,
 });
+
+const studioDefaults = { hdr:true, reflection:true, fog:false, particles:false, grade:'Neutral' };
+
+function Lighting({value,onChange}) {
+  const change = patch => onChange({...value,...patch});
+  return <details className="lighting">
+    <summary aria-label="Studio lighting and effects"><SlidersHorizontal size={15} /> Effects</summary>
+    <div className="lighting-options">
+      {Object.entries({hdr:'HDRI lighting',reflection:'Floor reflection',fog:'Volumetric fog',particles:'Dust particles'}).map(([key,label])=>
+        <label key={key}>{label}<input type="checkbox" checked={value[key]} onChange={e=>change({[key]:e.target.checked})} /></label>
+      )}
+      <label>Colour grade
+        <select value={value.grade} onChange={e=>change({grade:e.target.value})}>
+          {['Neutral','Warm','Cool'].map(name=><option key={name}>{name}</option>)}
+        </select>
+      </label>
+      <button className="text-button" onClick={()=>onChange(studioDefaults)}>Reset effects</button>
+    </div>
+  </details>;
+}
 
 const angles = [
   ['perspective', 'Perspective'],
@@ -69,6 +89,7 @@ export default function Configurator() {
   const [config, setConfig] = useState(defaultConfig);
   const [angle, setAngle] = useState('perspective');
   const [revision, setRevision] = useState(0);
+  const [effects,setEffects] = useState(studioDefaults);
   const [spinning, setSpinning] = useState(false);
   const [ready, setReady] = useState(null);
   const [notice, setNotice] = useState('');
@@ -83,7 +104,7 @@ export default function Configurator() {
   const seats = config.modules ?? model.seats;
   const fabric = finishes.find(item => item.id === config.finish).name;
   const base = legFinishes.find(item => item.id === config.legFinish).name;
-  const footprint = config.depth + (config.ottoman && model.profile !== 'sectional' ? 70 : 0);
+  const footprint = floorDepth(config);
   const isReady = ready === model.id;
   const dimensions = dimensionKeys.map((key) => config[key]).join(' × ');
 
@@ -190,10 +211,11 @@ export default function Configurator() {
       <div className="workspace">
         <section className="studio" aria-label="Sofa preview">
           <div className="stage">
-            <Preview config={config} angle={angle} spinning={spinning}
+            <Preview effects={effects} config={config} angle={angle} spinning={spinning}
               revision={revision} engine={engine} onReady={setReady} />
             <div className="stage-header">
               <span className="preview-label"><Box size={15} strokeWidth={1.6} />{config.width} × {footprint} cm · W × D</span>
+              <Lighting value={effects} onChange={setEffects} />
               <button className="icon-button" onClick={saveImage} disabled={!isReady} aria-label="Download PNG" title="Download PNG"><Camera size={18} /></button>
             </div>
             <div className="stage-footer">
@@ -219,6 +241,7 @@ export default function Configurator() {
             <h1>{model.name}</h1>
             <button className="text-button" onClick={() => {
               setStepIndex(0);
+              setEffects(studioDefaults);
               setSelection(modelDefaults(model));
               setView('perspective');
               setNotice('Configuration reset.');
