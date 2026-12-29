@@ -6,11 +6,20 @@ import { colorValue, legFinishes, studioFile } from '../lib/catalog.mjs';
 
 const cameraAngles = {
   perspective: [.83, .49, 1.6],
-  front: [0, .18, 1],
-  side: [1, .22, 0],
+  front: [0, .055, 1],
+  left: [-1, .09, 0],
+  side: [1, .09, 0],
+  rear: [0, .08, -1],
   top: [0, 1, .001],
 };
 
+// Match the viewing side and lens height of each collection photo.
+const catalogueViews = {
+  briar:[.46,.30,1.6], marlow:[.69,.34,1.6], ellis:[.48,.26,1.6],
+  celine:[.65,.32,1.6], aster:[.6,.36,1.6], flora:[.64,.28,1.6],
+  arden:[.66,.29,1.6], meridian:[.7,.26,1.6], linden:[.56,.29,1.6],
+  wren:[.67,.27,1.6], axis:[-.83,.32,1.6], director:[-.79,.32,1.6], lumi:[-.81,.33,1.6],
+};
 const framingKeys = ['model', 'pillows', 'width', 'height', 'depth', 'ottoman', 'chaise'];
 
 function disposeObject(object) {
@@ -99,7 +108,7 @@ function floorShadow(renderer, scene, model) {
 export function createStudio(container, onContextLost) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#f9f9f8');
-  const camera = new THREE.PerspectiveCamera(28, 1, .025, 60);
+  const camera = new THREE.PerspectiveCamera(22, 1, .025, 60);
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -129,7 +138,7 @@ export function createStudio(container, onContextLost) {
   key.shadow.bias = -.00013;
   scene.add(key);
   const fill = new THREE.DirectionalLight('#f4f7ff', 1.53);
-  fill.position.set(3, 2, -5);
+  fill.position.set(4.5, 4, -2.8);
   scene.add(fill);
 
   let ground;
@@ -152,10 +161,36 @@ export function createStudio(container, onContextLost) {
   const clock = new THREE.Timer();
   clock.connect(document);
 
+  // Retain the user's zoom ratio while the silhouette widens on rotation.
+  const silhouette=[];
+  let fitRadius=0;
+  const eyeDir=new THREE.Vector3(), axisX=new THREE.Vector3(), axisY=new THREE.Vector3();
+  function distanceFor(eye) {
+    axisX.crossVectors(camera.up,eye).normalize();
+    axisY.crossVectors(eye,axisX).normalize();
+    const slope=Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
+    const vertical=Math.max(.51,1-150/Math.max(1,container.clientHeight));
+    let radius=controls.minDistance;
+    for (const p of silhouette) {
+      const extent=Math.max(Math.abs(p.dot(axisX))/(camera.aspect*.84),Math.abs(p.dot(axisY))/vertical);
+      radius=Math.max(radius,p.dot(eye)+extent/slope);
+    }
+    return radius;
+  }
+
   function animate(timestamp) {
     frame = 0;
     clock.update(timestamp);
     controls.update(Math.min(clock.getDelta(), .05));
+    if (fitRadius) {
+      eyeDir.subVectors(camera.position,controls.target).normalize();
+      const nextRadius=distanceFor(eyeDir);
+      if (Math.abs(nextRadius-fitRadius)>.0001) {
+        const distance=controls.getDistance()*nextRadius/fitRadius;
+        camera.position.copy(controls.target).addScaledVector(eyeDir,THREE.MathUtils.clamp(distance,controls.minDistance,controls.maxDistance));
+        fitRadius=nextRadius;
+      }
+    }
     renderer.render(scene, camera);
     if (controls.autoRotate) scheduleDraw();
   }
@@ -176,27 +211,24 @@ export function createStudio(container, onContextLost) {
     if (!model) return;
     const bounds = new THREE.Box3().setFromObject(model);
     const focus = bounds.getCenter(new THREE.Vector3());
-    // Fit the projected silhouette, including the footstool, at any aspect ratio.
-    const eye = new THREE.Vector3(...cameraAngles[view]).normalize();
-    const right = new THREE.Vector3().crossVectors(camera.up, eye).normalize();
-    const up = new THREE.Vector3().crossVectors(eye, right);
-    const slope = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const point = new THREE.Vector3();
-    let distance = controls.minDistance;
-    model.traverse((mesh) => {
-      if (!mesh.isMesh) return;
-      const positions = mesh.geometry.attributes.position;
-      for (let i = 0; i < positions.count; i++) {
-        point.fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld).sub(focus);
-        const extent = Math.max(Math.abs(point.dot(right)) / (camera.aspect * .84),
-          Math.abs(point.dot(up)) / .76);
-        distance = Math.max(distance, point.dot(eye) + extent / slope);
+    const viewVector=view==='perspective' ? catalogueViews[config.model] : cameraAngles[view];
+    const eye=new THREE.Vector3(...viewVector).normalize();
+    silhouette.length=0;
+    model.traverse(mesh=>{
+      if(!mesh.isMesh)return;
+      const positions=mesh.geometry.attributes.position;
+      const stride=Math.max(1,Math.ceil(positions.count/320));
+      for(let i=0;i<positions.count;i+=stride) {
+        silhouette.push(new THREE.Vector3().fromBufferAttribute(positions,i).applyMatrix4(mesh.matrixWorld).sub(focus));
       }
     });
+    fitRadius=distanceFor(eye);
+    controls.enableDamping=false;
     controls.reset();
     controls.target.copy(focus);
-    camera.position.copy(focus).add(new THREE.Vector3(...cameraAngles[view]).setLength(distance));
+    camera.position.copy(focus).addScaledVector(eye,fitRadius);
     controls.update(0);
+    controls.enableDamping=true;
     scheduleDraw();
   }
 
@@ -204,7 +236,7 @@ export function createStudio(container, onContextLost) {
     const width = Math.max(container.clientWidth, 1);
     const height = Math.max(container.clientHeight, 1);
     const aspect = width / height;
-    const aspectChanged = Math.abs(camera.aspect - aspect) > .01;
+    const aspectChanged = Math.abs(camera.aspect - aspect) > .01 || Math.round(canvas.height / renderer.getPixelRatio()) !== height;
     camera.aspect = aspect;
     camera.updateProjectionMatrix();
     renderer.setSize(width, height, false);

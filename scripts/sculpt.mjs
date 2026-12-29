@@ -180,7 +180,8 @@ export function makeFurniture(c) {
       cylinder('Leg',metal?1.65:3.35,metal?1.48:1.8,h,[x,h/2,z],frame,metal?rot:[-.09*Math.sign(z),0,.115*Math.sign(x)],parent);
       if(metal)cylinder('Mount',2.5,2.5,.9,[x,h-.45,z],iron,rot,parent);
     }
-    cylinder('Floor glide',1.6,1.5,.45,[x,.08,z],rubber,rot,parent);
+    const offset=style==='tapered'?h/2:0;
+    cylinder('Floor glide',1.6,1.5,.45,[x+offset*.115*Math.sign(x),.08,z+offset*.09*Math.sign(z)],rubber,rot,parent);
   }
   function feet(h,inset=11,depth=D){
     for(const side of sides)for(const end of sides)foot(side*(W/2-inset),-D/2+depth/2+end*(depth/2-inset),h);
@@ -191,54 +192,69 @@ export function makeFurniture(c) {
   function briar(){
     feet(13,14);
     block('Chesterfield rail',[W-6,18,D-5],[0,21,0],4);
-    const studs=new SphereGeometry(.52,10,6);
+    const studs=new SphereGeometry(.42,10,6);
     for(let i=0;i<64;i++) add('Nailhead',studs,[(i-31.5)*3.27,24,47.3],brass);
     // Continuous diamond pulls on a curved, deep-buttoned back.
-    const width=W-31;
+    const width=W-33;
     const diamond=(u,v)=>{
-      const a=u*11,b=v*3;
+      const a=u*10,b=v*2.5;
       const dx=a-Math.round(a),dy=b-Math.round(b);
       const d=Math.min(Math.hypot(dx,dy),Math.hypot(.5-abs(dx),.5-abs(dy)));
-      const pleat=pow(abs(cos(pi*(a+b))),16)+pow(abs(cos(pi*(a-b))),16);
-      return [(u-.5)*width,37+45*v,-25-10*v-3.1*Math.exp(-d*d*34)-pleat*.51+3*sin(pi*v),u*1.87,v*.45];
+      const pleat=pow(abs(cos(pi*(a+b))),28)+pow(abs(cos(pi*(a-b))),28);
+      const pull=3.5*Math.exp(-d*d*44)+pleat*.56;
+      return [(u-.5)*width,36+44*v,-25-10*v-pull+3*sin(pi*v),u*1.87,v*.47];
     };
-    add('Diamond tufting',surface(132,48,diamond,true),rot);
+    add('Diamond tufting',surface(160,60,diamond,true),rot);
     block('Rear upholstery',[W-24,59,16],[0,50,-41],7);
     cylinder('Rolled crest',8,8,W-24,[0,76,-40],cloth,[0,0,pi/2]);
     const button=new SphereGeometry(1.08,12,8);
-    for(let j=1;j<6;j++)for(let i=j%2?1:3;i<22;i+=2){
-      const [x,y,z]=diamond((i-(j%2?0:1))/22,j/6);
+    for(let j=1;j<5;j++)for(let i=j%2?1:3;i<20;i+=2){
+      const [x,y,z]=diamond((i-(j%2?0:1))/20,j/5);
       add('Covered button',button,[x,y,z+.62],cord);
     }
     for(const side of sides){
       const x=side*(W/2-14);
       block('Arm pedestal',[23,48,92],[x,46,-.5],6);
-      cylinder('Scroll',14.3,14.3,95,[x,70,0],cloth,[pi/2,0,0]);
+      // Continue the button pulls over the inner face and crown of each rolled arm.
+      const scroll=(u,v)=>{
+        const theta=2*pi*u;
+        const a=7*v, b=theta*3/pi;
+        const depth=(1-side*cos(theta))*.5+.38*sin(theta);
+        const line=pow(abs(cos(pi*(a-b))),18)+pow(abs(cos(pi*(a+b))),18);
+        const radius=14.4-Math.max(0,depth)*line*.98* Math.min(1,v*12,(1-v)*12);
+        return [radius*cos(theta),radius*sin(theta),95*(v-.5),u*.9,v*.95];
+      };
+      add('Buttoned scroll',surface(60,84,scroll,true),[x,70,0]);
+      for(let k=1;k<14;k++){
+        const u=side===1?.5-(k%2)/12:(k%2)/12;
+        const [dx,dy,dz]=scroll(u,k/14);
+        add('Arm button',button,[x+dx,70+dy,dz],cord);
+      }
       for(const end of sides){
-        add('Leather roll cap',new SphereGeometry(1,36,16),[x,70,end*47.4],cloth).scale.set(12.25,12.25,2);
-        add('Arm bead',new TorusGeometry(12.6,.38,8,44),[x,70,end*47.6],cord);
+        add('Leather roll cap',new SphereGeometry(1,36,16),[x,70,end*47.4],cloth).scale.set(14.41,14.41,1.4);
+        add('Arm bead',new TorusGeometry(11.7,.36,8,44),[x,70,end*48.3],cord);
         for(let j=0;j<22;j++){
           const a=pi*2*j/22;
-          add('Stud',studs,[x+11*cos(a),70+11*sin(a),end*47.7],brass);
+          add('Stud',studs,[x+10*cos(a),70+10*sin(a),end*48.46],brass);
         }
       }
       for(let j=0;j<7;j++) add('Scroll stud',studs,[x-side*9,32+j*3.8,45.6],brass);
     }
-    row(3,W-50,(x,w)=>cushion('Seat cushion',[w-.35,14,75],[x,36,9],{round:5,loft:1.6}));
+    row(3,W-49,(x,w)=>cushion('Seat cushion',[w-.35,14,75],[x,36,9],{round:5,loft:1.6}));
   }
 
   function marlow(){
-    feet(4,13);
+    feet(4,15);
     const n=c.modules??3;
-    block('Plinth',[W-10,6,D-12],[0,4,0],2,frame);
+    block('Plinth',[W-15,4,D-16],[0,5,0],2,frame);
     row(n,W-48,(x,w,i)=>{
-      cushion('Seat cushion',[w-.4,37,106],[x,22,1],{round:9,loft:3,soft:.45,pipe:false});
-      block('Rear module',[w,39,20],[x,50,-44],6);
+      cushion('Seat cushion',[w-.3,38,106],[x,21.5,1],{round:9,loft:3,soft:.45,pipe:false});
+      block('Rear module',[w-.15,37,20],[x,51,-43],5);
       back(w+.45,42,23,x,58,-26,.24,{pipe:false,round:8,loft:3.5,soft:.48});
     });
     for(const side of sides){
-      cushion('Cloud arm',[25,56,D-2],[side*(W/2-12.5),31,0],{pipe:false,round:11,loft:2,
-        warp:(p,x,z,y)=>{p[1]+=7*(.5-z)**2;p[0]+=side*y*1.8;}});
+      cushion('Cloud arm',[25,57,D-2],[side*(W/2-12.5),30.5,0],{pipe:false,round:11,loft:2,
+        warp:(p,x,z,y)=>{p[1]+=6*(.5-z)**2*Math.max(0,y+.5);p[0]+=side*y*1.8;}});
     }
   }
 
@@ -251,7 +267,8 @@ export function makeFurniture(c) {
         cylinder('Spindle',3.1,1.65,62,[x,30,z],frame,[-t*.155,0,s*.052]);
         cylinder('Brass ferrule',1.9,1.82,3,[x+s*1.5,1.55,z+t*4.4],brass,[-t*.155,0,s*.052]);
       }
-      block('Arm cap',[9.3,4.7,82],[x,61,1],2,frame,[.028,0,0]);
+      block('Arm cap',[9.3,4.35,82],[x,61,1],2,frame,[.028,0,0]);
+      for(const z of [-29,29])cylinder('Inset dowel',.88,.88,.35,[x+4.65*s,61-.028*z,z],frame,[0,0,pi/2]);
       block('Side rail',[5,5,75],[x,27,0],1.3,frame);
       block('Back upright',[5,49,5],[x,48,-34],1.5,frame,[-.22,0,0]);
     }
@@ -266,16 +283,16 @@ export function makeFurniture(c) {
 
   function celine(){
     feet(8,13);
-    block('Recessed timber base',[W-12,10,D-10],[0,11,0],3,frame);
+    block('Recessed timber base',[W-21,6,D-18],[0,10,0],3,frame);
     // Vertical individual flutes wrap around both corners of the horseshoe.
     const path=new CatmullRomCurve3([[-98,0,40],[-98,0,-10],[-92,0,-32],[-72,0,-40],[0,0,-40],[72,0,-40],[92,0,-32],[98,0,-10],[98,0,40]].map(V));
     for(let i=0;i<31;i++){
       const t=i/30,p=path.getPointAt(t),q=path.getTangentAt(t);
       const angle=-Math.atan2(q.z,q.x);
-      const h=69-6*pow(abs(2*t-1),5);
-      block('Velvet flute',[16.5,h,21],[p.x,12+h/2,p.z],5.2,cloth,[0,angle,0]);
+      const h=69-7*pow(abs(2*t-1),5);
+      block('Velvet flute',[17.1,h,22],[p.x,10+h/2,p.z],6.1,cloth,[-.085,angle,0]).rotation.order='YXZ';
     }
-    row(14,181,(x,w)=>block('Channel seat',[w+3.1,32,85],[x,28,6],4.4));
+    row(14,181,(x,w)=>block('Channel seat',[w+3.55,33,85],[x,27,6],5.3));
     block('Velvet foundation',[181,24,79],[0,26,5],4);
   }
 
@@ -286,25 +303,25 @@ export function makeFurniture(c) {
     for(const x of [center-36,center+36])foot(x,D/2-12,9);
     block('Chaise deck',[98,19,D],[center,18,0],4);
     block('Seat deck',[W-98,19,100],[-s*49,18,-37.5],4);
-    block('Rear rail',[W-20,56,16],[0,54,-79],4);
+    block('Rear rail',[W-28,51,16],[0,50,-79],4);
     for(const side of sides)block('Track arm',[15,52,99],[side*(W/2-7.5),35,-37],3.5);
     cushion('Chaise cushion',[83,17,159],[center-s*7.5,36,8],{round:5,loft:2});
-    back(83,46,17,center-s*7.5,64,-61,.205);
+    back(83,46,17,center-s*7.5,64,-61,.235);
     row(3,W-113,(x,w)=>{
       const cx=x-s*41.5;
       cushion('Seat cushion',[w-.4,17,83],[cx,36,-29],{round:5,loft:2});
-      back(w-.4,46,17,cx,64,-61,.205);
+      back(w-.4,46,17,cx,64,-61,.235);
     });
   }
 
   function flora(){
-    feet(6,28);
+    for(const s of sides)for(const t of sides)cylinder('Plinth foot',8,8,7,[s*86,3.5,t*29],frame);
     // The crescent is continuous through the seat, rail and wraparound back.
     const bend=(p,x,z)=>{p[2]+=60*x*x;};
     cushion('Crescent rail',[224,20,86],[0,17,-6],{round:30,warp:bend,pipe:false,loft:1});
     row(3,203,(x,w)=>{
       cushion('Seat cushion',[w+.8,20,77],[x,35,-1],{pipe:false,round:12,
-        warp:(p,u,v)=>{p[2]+=14*pow((p[0]+x)/101,2);p[0]*=1+.045*v;}});
+        warp:(p,u,v)=>{p[2]+=11*pow((p[0]+x)/101,2);p[0]*=1+.045*v;}});
     });
     const arc=new CatmullRomCurve3([[-105,0,43],[-108,0,7],[-92,0,-28],[-53,0,-46],[0,0,-52],[53,0,-46],[92,0,-28],[108,0,7],[105,0,43]].map(V));
     for(let i=0;i<5;i++){
@@ -317,7 +334,9 @@ export function makeFurniture(c) {
         const cap=(i===0 && u<.5)||(i===4 && u>.5);
         const round=Math.sqrt(Math.max(0,1-pow(abs(2*u-1),cap?10:28)));
         const radial=12*Math.sign(cos(a))*pow(abs(cos(a)),.52)*round;
-        const y=21+h/2+h/2*Math.sign(sin(a))*pow(abs(sin(a)),.52)*round;
+        const bottom=7+14*Math.min(1,Math.min(t,1-t)*4);
+        const sideHeight=h+21-bottom;
+        const y=bottom+sideHeight/2+sideHeight/2*Math.sign(sin(a))*pow(abs(sin(a)),.52)*round;
         const x=p.x-tangent.z*radial,z=p.z+tangent.x*radial;
         // Planar grain on the nose stops the weave converging to a single point.
         if(i===0 || i===4) {
@@ -350,42 +369,47 @@ export function makeFurniture(c) {
     row(2,W-40,(x,w)=>{
       cushion('Seat cushion',[w-.25,14,77],[x,40,8],{round:6,loft:2.1});
       back(w+3,46,19,x,65,-25,.23,{soft:.88,loft:5,round:4,
-        warp:(p,u,v)=>{p[0]*=1-.065*cos(pi*v);p[2]*=1-.065*cos(pi*u);}});
+        warp:(p,u,v)=>{p[0]*=1-.04*cos(pi*v);p[2]*=1-.055*cos(pi*u);p[1]+=.58*sin(39*u+6*v)*pow(Math.max(0,-2*v),4);}});
     });
   }
 
   function meridian(){
     feet(15,6);
-    block('Tuxedo rail',[W,14,D],[0,22,0],2.3);
-    block('Straight back',[W,58,15],[0,56,-D/2+7.5],3.3);
-    for(const s of sides)block('Square arm',[14,59,D-3],[s*(W-14)/2,55,1.5],3.2);
+    block('Tuxedo rail',[W-25,14,D-1],[0,22,0],2.3);
+    block('Straight back',[W-24,58,15],[0,55,-D/2+7.5],3.3);
+    for(const s of sides)block('Square arm',[14,69,D],[s*(W-14)/2,49,0],3.2);
     row(3,W-28,(x,w)=>{
-      cushion('Seat cushion',[w-.5,16,76],[x,37,8],{round:4,loft:1.6});
-      back(w-.3,42,13,x,63,-23,.145,{round:4,loft:2.1,soft:.19});
+      cushion('Seat cushion',[w-.5,17,76],[x,37,8],{round:4,loft:2.5});
+      back(w-.3,43,14,x,64,-23,.145,{round:4,loft:3,soft:.26});
     });
   }
 
   function linden(){
     feet(18,12);
     block('Daybed platform',[W,14,D],[0,25,0],4);
-    block('Left end',[16,45,D],[8-W/2,49,0],4.5);
-    block('Short return',[57,47,14],[44-W/2,54,-42],5);
-    cushion('Seat cushion',[W-15,17,D-1],[7.5,40,0],{round:12,loft:1.9});
+    block('Left end',[16,60,D],[8-W/2,48,0],4);
+    cushion('Seat cushion',[W-15,17,D-1],[7.5,40,0],{round:7,loft:1.9});
   }
 
   function wren(){
     feet(18,14);
-    block('Chair base',[W-9,17,D-7],[0,26,0],5);
-    back(79,75,21,0,66,-33,.16,{pipe:false,round:10,loft:5});
-    for(const s of sides){
-      cushion('Swept wing',[17,68,45],[s*43,68,-21],{pipe:false,round:8,loft:1.7,
+    block('Chair base',[W-26,16,D-9],[0,25,0],3);
+    back(77,75,22,0,65,-32,.155,{pipe:false,round:12,loft:5,
+      warp:(p,x,z)=>{p[1]+=14*x*x;p[2]-=12*x*x*Math.min(0,2*z);}});
+    for(const side of sides){
+      // One continuous upholstered side rises from the arm into the wing.
+      cushion('Wing and arm',[17,78,91],[side*42,57,0],{
+        pipe:false,round:8,loft:1.1,soft:.14,
         warp:(p,x,z,y)=>{
-          p[0]+=s*(10*y+4*y*y);p[2]+=7*y*y-12*y;
-        }});
-      cushion('Sloping arm',[18,34,84],[s*43,44,4],{round:8,loft:1.8,pipe:false,
-        warp:(p,x,z,y)=>{p[1]+=pow(.5-z,2)*28*(y+.52);}});
+          const rise=1/(1+Math.exp((z+.065)*26));
+          const t=y+.5;
+          p[1]=-39+t*(46+40*rise);
+          p[0]+=side*(rise*(10*t*t-2)-2*Math.sin(pi*t)+1.6*Math.pow(t,5));
+          p[2]-=10*rise*t;
+        }
+      });
     }
-    cushion('Seat cushion',[71,18,77],[0,42,8],{round:8,loft:2.8});
+    cushion('Seat cushion',[72,18,77],[0,40,8],{round:8,loft:3.1});
   }
 
   function office(executive){
@@ -414,10 +438,11 @@ export function makeFurniture(c) {
       warp:(p,x,z)=>{p[1]+=12*x*x-2.6*pow(z+.5,5);}});
     const high=executive?124:115;
     const y=(high+45)/2;
-    block('Back shell',[49,high-44,9],[0,y,-24],4,executive?cloth:iron,[-.155,0,0]);
+    back(48,high-46,8.5,0,y-1,-24,.155,{round:9,loft:1.3,soft:.12,pipe:true});
+    rail('Back mounting bracket',[[0,40,-5],[0,40,-18],[0,47,-24],[0,57,-26]],2.8,iron);
     for(const side of sides){
-      const x=side*29;
-      rail('Curved arm support',[[side*19,42,1],[x,44,1],[x,57,1],[side*30,67,2]],2.25,iron);
+      const x=side*31;
+      rail('Curved arm support',[[side*19,42,1],[x,44,1],[side*32.5,57,1],[side*31,67,2]],2.25,iron);
       block('Armature',[9,3,25],[x,67,3],1.45,iron);
       cushion('Arm pad',[10,4,27],[x,69.5,3],{round:4.9,loft:.85,pipe:false});
       back(11,high-59,14,side*21.6,y-2,-17,.16,{pipe:false,round:5,loft:1.5,
@@ -430,19 +455,19 @@ export function makeFurniture(c) {
       const h=stops[i+1]-stops[i];
       back(i===2?(executive?50:46):39,h+.6,i===2?15:11,0,mid,-12-(mid-52)*.155,.15,
         {round:6,loft:i===2?3.2:2.2,soft:executive?.56:.18,pipe:executive,
-          warp:(p,x,z)=>{p[1]+=8*x*x+(executive&&i<2?.94*sin(x*43+z)*pow(2*z,4):0);}});
+          warp:(p,x,z)=>{p[1]+=8*x*x+(executive&&i<2?1.35*sin(x*39+z)*pow(abs(2*z),2.5):0);}});
     }
   }
 
   function lumi(){
     feet(3,12);
     block('Slipcovered base',[W-3,25,D-3],[0,15,0],6);
-    block('Low return',[W-8,58,22],[0,41,-41],9);
-    for(const side of sides)cushion('Soft arm',[23,55,D-3],[side*(W/2-11.5),31,0],
-      {pipe:false,round:10,loft:2,warp:(p,x,z)=>{p[1]-=4*z;}});
+    block('Low return',[W-39,53,22],[0,40,-41],7);
+    for(const side of sides)cushion('Soft arm',[23,56,D-3],[side*(W/2-11.5),31,0],
+      {pipe:false,round:10,loft:2,warp:(p,x,z,y)=>{p[1]-=4*z*(y+.5);}});
     row(2,W-45,(x,w)=>{
       cushion('Seat cushion',[w,19,86],[x,34,9],{round:9,loft:3,pipe:false});
-      back(w+2,43,21,x,62,-22,.22,{round:7,loft:4,pipe:false,soft:.75});
+      back(w+1,44,21,x,62,-22,.19,{round:7,loft:4,pipe:false,soft:.75});
     });
   }
 
@@ -462,12 +487,12 @@ export function makeFurniture(c) {
     const daybed=model.id==='linden';
     const small=model.seats===1;
     for(const s of small?[1]:sides){
-      const x=daybed?(s===1?-38:-60):s*(W/2-(small?36:43));
-      const z=-D/2+(daybed?(s===1?47:30):model.id==='briar'||model.id==='celine'||model.id==='flora'?44:57);
+      const x=daybed?(s===1?-51:-71):s*(W/2-(small?36:43));
+      const z=-D/2+(daybed?(s===1?49:33):model.id==='briar'||model.id==='celine'||model.id==='flora'?44:57);
       const width=small?32:daybed&&s<0?33:38;
       const height=daybed?(s===1?20:26):width;
       cushion('Throw pillow',[width,13,height],[x,(model.id==='marlow'?41:daybed?49:45)+height*.435,z],{
-        parent:pillows,rotation:daybed?[1.36,-s*.09,0]:[1.2,-s*.37,-s*.105],soft:1.1,round:3,loft:5.4,
+        parent:pillows,rotation:daybed?[1.36,-s*.09,s<0?-.22:0]:[1.2,-s*.37,-s*.105],soft:1.1,round:3,loft:5.4,
         warp:(p,x,z)=>{p[0]*=1-.12*cos(pi*z);p[2]*=1-.12*cos(pi*x);}});
     }
   }

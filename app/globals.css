@@ -180,3 +180,15 @@ legend span { float: right; font-size: 12px; color: var(--muted); font-weight: 4
 
 .finish-sample { background-size:cover; }
 .finish-sample[style*="timber"] { background-blend-mode:multiply; }
+
+.stage { container-type:inline-size; }
+@container (max-width: 680px) {
+  .stage-hint { display:none; }
+  .view-bar { margin:auto; }
+}
+@container (max-width: 450px) {
+  .stage-footer { left:4px; right:4px; }
+  .view-bar { width:100%; max-width:370px; justify-content:space-evenly; gap:0; }
+  .view-bar button { font-size:11px; padding:0 3px; }
+  .view-bar .rotate { margin-left:0; }
+}

@@ -64,7 +64,7 @@ async function embedMaterials(arrayBuffer, finish) {
     if (finish.clearcoat) {
       json.extensionsUsed.push('KHR_materials_clearcoat');
       material.extensions.KHR_materials_clearcoat = {
-        clearcoatFactor:finish.clearcoat, clearcoatRoughnessFactor:.55,
+        clearcoatFactor:finish.clearcoat, clearcoatRoughnessFactor:.78,
       };
     } else {
       json.extensionsUsed.push('KHR_materials_sheen');

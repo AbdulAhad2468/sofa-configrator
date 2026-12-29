@@ -19,7 +19,9 @@ const Preview = dynamic(() => import('./preview'), {
 const angles = [
   ['perspective', 'Perspective'],
   ['front', 'Front'],
-  ['side', 'Side'],
+  ['left', 'Left'],
+  ['side', 'Right'],
+  ['rear', 'Rear'],
   ['top', 'Top'],
 ];
 
